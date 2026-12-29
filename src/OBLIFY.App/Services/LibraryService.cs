@@ -52,13 +52,14 @@ public sealed class LibraryService(
             else
             {
                 db.Tracks.Add(scanned);
+                existingByPath[scanned.FilePath] = scanned;
                 added++;
             }
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated.",
-            folderPath, scannedTracks.Count, added, updated);
+        logger.LogInformation("Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated, {Failed} skipped.",
+            folderPath, scannedTracks.Count, added, updated, scanResult.Failed);
 
         return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed);
     }
