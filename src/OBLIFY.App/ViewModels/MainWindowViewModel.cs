@@ -22,6 +22,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _libraryStatus = "Choose a folder to scan your music.";
     [ObservableProperty] private string _scanProgressText = string.Empty;
     [ObservableProperty] private Track? _currentTrack;
+    [ObservableProperty] private bool _isPlaying;
 
     public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController)
     {
@@ -83,11 +84,47 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             await _playbackController.PlayQueueAsync(FilteredTracks, FilteredTracks.IndexOf(track));
+            IsPlaying = true;
         }
         catch (Exception exception)
         {
             LibraryStatus = $"Playback failed: {exception.Message}";
         }
+    }
+
+    [RelayCommand]
+    private async Task TogglePlaybackAsync()
+    {
+        if (CurrentTrack is null)
+            return;
+
+        if (IsPlaying)
+            await _playbackController.PauseAsync();
+        else
+            await _playbackController.ResumeAsync();
+
+        IsPlaying = !IsPlaying;
+    }
+
+    [RelayCommand]
+    private async Task PreviousAsync()
+    {
+        await _playbackController.PreviousAsync();
+        IsPlaying = CurrentTrack is not null;
+    }
+
+    [RelayCommand]
+    private async Task NextAsync()
+    {
+        await _playbackController.NextAsync();
+        IsPlaying = CurrentTrack is not null;
+    }
+
+    [RelayCommand]
+    private async Task StopAsync()
+    {
+        await _playbackController.StopAsync();
+        IsPlaying = false;
     }
 
     partial void OnSearchTextChanged(string value) => RefreshFilteredTracks();
