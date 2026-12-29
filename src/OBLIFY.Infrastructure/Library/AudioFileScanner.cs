@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using OBLIFY.Core.Models;
 using TagLib;
 
@@ -7,12 +8,12 @@ namespace OBLIFY.Infrastructure.Library;
 public sealed record AudioScanResult(IReadOnlyList<Track> Tracks, int Failed);
 
 /// <summary>Scans local audio files and extracts common tags without modifying source files.</summary>
-public sealed class AudioFileScanner
+public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac",
-        ".wma", ".aiff", ".aif", ".ape", ".wv", ".mpc", ".tta"
+        ".wma", ".aiff", ".aif", ".ape", ".wv", ".mpc", ".tta", ".dsf", ".dff", ".m4b", ".m4p", ".mpp"
     };
 
     public static IReadOnlyCollection<string> SupportedFileExtensions => SupportedExtensions;
@@ -46,9 +47,10 @@ public sealed class AudioFileScanner
                     var track = ReadTrack(path, artworkCacheDirectory);
                     tracks.Add(track);
                 }
-                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     failed++;
+                    logger.LogWarning(exception, "Could not read audio metadata from {AudioFile}.", path);
                 }
             }
 
