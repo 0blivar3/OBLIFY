@@ -1,0 +1,124 @@
+using Microsoft.Extensions.Logging;
+using OBLIFY.Core.Enums;
+using OBLIFY.Core.Interfaces;
+using OBLIFY.Core.Models;
+using OBLIFY.Core.Playback;
+
+namespace OBLIFY.App.Services;
+
+/// <summary>Coordinates the domain queue with the audio engine and advances automatically at track end.</summary>
+public sealed class PlaybackController : IAsyncDisposable
+{
+    private readonly IAudioEngine _audioEngine;
+    private readonly ILogger<PlaybackController> _logger;
+    private bool _disposed;
+
+    public PlaybackQueue Queue { get; }
+
+    public event Action<Track?>? CurrentTrackChanged;
+    public event Action<string>? PlaybackError;
+
+    public PlaybackController(
+        IAudioEngine audioEngine,
+        PlaybackQueue queue,
+        ILogger<PlaybackController> logger)
+    {
+        _audioEngine = audioEngine;
+        Queue = queue;
+        _logger = logger;
+        _audioEngine.EndReached += OnEndReached;
+        _audioEngine.PlaybackError += OnPlaybackError;
+    }
+
+    public async Task PlayAsync(Track track, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        Queue.Replace([track]);
+        await StartCurrentAsync(cancellationToken);
+    }
+
+    public async Task PlayQueueAsync(
+        IEnumerable<Track> tracks,
+        int startIndex = 0,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        Queue.Replace(tracks, startIndex);
+        await StartCurrentAsync(cancellationToken);
+    }
+
+    public Task PauseAsync(CancellationToken cancellationToken = default) =>
+        _audioEngine.PauseAsync(cancellationToken);
+
+    public Task ResumeAsync(CancellationToken cancellationToken = default) =>
+        _audioEngine.ResumeAsync(cancellationToken);
+
+    public Task StopAsync(CancellationToken cancellationToken = default) =>
+        _audioEngine.StopAsync(cancellationToken);
+
+    public Task SeekAsync(TimeSpan position, CancellationToken cancellationToken = default) =>
+        _audioEngine.SeekAsync(position, cancellationToken);
+
+    public Task SetVolumeAsync(float volume, CancellationToken cancellationToken = default) =>
+        _audioEngine.SetVolumeAsync(volume, cancellationToken);
+
+    public async Task NextAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        if (Queue.Next() is not null)
+            await StartCurrentAsync(cancellationToken);
+    }
+
+    public async Task PreviousAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        if (Queue.Previous() is not null)
+            await StartCurrentAsync(cancellationToken);
+    }
+
+    public void SetShuffle(bool enabled) => Queue.ShuffleEnabled = enabled;
+
+    public void SetRepeatMode(PlaybackRepeatMode mode) => Queue.RepeatMode = mode;
+
+    private async Task StartCurrentAsync(CancellationToken cancellationToken)
+    {
+        var track = Queue.Current;
+        if (track is null)
+            return;
+
+        await _audioEngine.PlayAsync(track, cancellationToken);
+        CurrentTrackChanged?.Invoke(track);
+    }
+
+    private async void OnEndReached(object? sender, EventArgs args)
+    {
+        if (_disposed)
+            return;
+
+        try
+        {
+            if (Queue.AdvanceOnEnd() is not null)
+                await StartCurrentAsync();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to advance the playback queue.");
+            PlaybackError?.Invoke(exception.Message);
+        }
+    }
+
+    private void OnPlaybackError(string message) => PlaybackError?.Invoke(message);
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    public ValueTask DisposeAsync()
+    {
+        if (_disposed)
+            return ValueTask.CompletedTask;
+
+        _disposed = true;
+        _audioEngine.EndReached -= OnEndReached;
+        _audioEngine.PlaybackError -= OnPlaybackError;
+        return ValueTask.CompletedTask;
+    }
+}
