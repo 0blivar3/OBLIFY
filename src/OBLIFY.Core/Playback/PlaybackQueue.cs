@@ -21,8 +21,9 @@ public sealed class PlaybackQueue
     public void Replace(IEnumerable<Track> tracks, int startIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(tracks);
+        var snapshot = tracks.ToList();
         _tracks.Clear();
-        _tracks.AddRange(tracks);
+        _tracks.AddRange(snapshot);
         _shuffleHistory.Clear();
         CurrentIndex = _tracks.Count == 0 ? -1 : Math.Clamp(startIndex, 0, _tracks.Count - 1);
     }
