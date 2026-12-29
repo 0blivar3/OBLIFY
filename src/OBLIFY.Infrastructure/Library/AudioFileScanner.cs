@@ -4,6 +4,8 @@ using TagLib;
 
 namespace OBLIFY.Infrastructure.Library;
 
+public sealed record AudioScanResult(IReadOnlyList<Track> Tracks, int Failed);
+
 /// <summary>Scans local audio files and extracts common tags without modifying source files.</summary>
 public sealed class AudioFileScanner
 {
@@ -15,7 +17,7 @@ public sealed class AudioFileScanner
 
     public static IReadOnlyCollection<string> SupportedFileExtensions => SupportedExtensions;
 
-    public async Task<IReadOnlyList<Track>> ScanFolderAsync(
+    public async Task<AudioScanResult> ScanFolderAsync(
         string folderPath,
         string artworkCacheDirectory,
         IProgress<(int Completed, int Total, string CurrentFile)>? progress = null,
@@ -27,16 +29,15 @@ public sealed class AudioFileScanner
             throw new DirectoryNotFoundException($"Music folder does not exist: {folderPath}");
 
         Directory.CreateDirectory(artworkCacheDirectory);
-        var paths = await Task.Run(() => Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
-            .Where(path => SupportedExtensions.Contains(Path.GetExtension(path)))
-            .ToArray(), cancellationToken);
+        var paths = await Task.Run(() => EnumerateAudioFiles(folderPath, cancellationToken), cancellationToken);
+        var tracks = new List<Track>(paths.Count);
+        var failed = 0;
 
-        var tracks = new List<Track>(paths.Length);
-        for (var index = 0; index < paths.Length; index++)
+        for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = paths[index];
-            progress?.Report((index, paths.Length, Path.GetFileName(path)));
+            progress?.Report((index, paths.Count, Path.GetFileName(path)));
 
             try
             {
@@ -44,17 +45,55 @@ public sealed class AudioFileScanner
                 if (track is not null)
                     tracks.Add(track);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // One damaged or unsupported file must not abort the whole library scan.
+                failed++;
             }
         }
 
-        progress?.Report((paths.Length, paths.Length, string.Empty));
-        return tracks;
+        progress?.Report((paths.Count, paths.Count, string.Empty));
+        return new AudioScanResult(tracks, failed);
     }
 
-    private static Track? ReadTrack(string path, string artworkCacheDirectory)
+    private static List<string> EnumerateAudioFiles(string rootPath, CancellationToken cancellationToken)
+    {
+        var files = new List<string>();
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(Path.GetFullPath(rootPath));
+
+        while (pendingDirectories.TryPop(out var directory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (SupportedExtensions.Contains(Path.GetExtension(file)))
+                        files.Add(file);
+                }
+
+                foreach (var subdirectory in Directory.EnumerateDirectories(directory))
+                    pendingDirectories.Push(subdirectory);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Skip folders that the current user cannot read and continue scanning the rest.
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // A removable drive or folder may disappear during a scan.
+            }
+            catch (IOException)
+            {
+                // Skip inaccessible or transiently unavailable folders.
+            }
+        }
+
+        return files;
+    }
+
+    private static Track ReadTrack(string path, string artworkCacheDirectory)
     {
         var fullPath = Path.GetFullPath(path);
         using var file = TagLib.File.Create(fullPath);
@@ -69,8 +108,8 @@ public sealed class AudioFileScanner
         {
             FilePath = fullPath,
             Title = title,
-            Artist = FirstNonEmpty(tag.FirstPerformer, "Unknown Artist"),
-            Album = FirstNonEmpty(tag.Album, "Unknown Album"),
+            Artist = FirstNonEmpty(tag.FirstPerformer, "Unknown Artist")!,
+            Album = FirstNonEmpty(tag.Album, "Unknown Album")!,
             AlbumArtist = FirstNonEmpty(tag.FirstAlbumArtist, null),
             Genre = FirstNonEmpty(tag.FirstGenre, null),
             Year = tag.Year is > 0 and <= int.MaxValue ? (int)tag.Year : null,
@@ -100,7 +139,7 @@ public sealed class AudioFileScanner
         };
         var fileName = Convert.ToHexString(SHA256.HashData(data)) + extension;
         var outputPath = Path.Combine(cacheDirectory, fileName);
-        if (!File.Exists(outputPath))
+        if (!System.IO.File.Exists(outputPath))
             System.IO.File.WriteAllBytes(outputPath, data);
 
         return outputPath;
