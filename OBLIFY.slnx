@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OBLIFY.Core/OBLIFY.Core.csproj" />
+    <Project Path="src/OBLIFY.Infrastructure/OBLIFY.Infrastructure.csproj" />
+    <Project Path="src/OBLIFY.App/OBLIFY.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OBLIFY.Core.Tests/OBLIFY.Core.Tests.csproj" />
+  </Folder>
+</Solution>
