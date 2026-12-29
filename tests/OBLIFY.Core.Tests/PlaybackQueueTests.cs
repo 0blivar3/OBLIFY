@@ -67,6 +67,44 @@ public sealed class PlaybackQueueTests
     }
 
     [Fact]
+    public void Shuffle_VisitsEveryTrackBeforeStoppingWhenRepeatIsOff()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three") };
+        var queue = new PlaybackQueue(new Random(7));
+        queue.Replace(tracks);
+        queue.ShuffleEnabled = true;
+
+        var second = queue.Next();
+        var third = queue.Next();
+
+        Assert.NotNull(second);
+        Assert.NotNull(third);
+        Assert.NotSame(tracks[0], second);
+        Assert.NotSame(tracks[0], third);
+        Assert.NotSame(second, third);
+        Assert.Null(queue.Next());
+    }
+
+    [Fact]
+    public void ShuffleWithRepeatAll_StartsANewCycleWithoutRepeatingCurrentImmediately()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three") };
+        var queue = new PlaybackQueue(new Random(7));
+        queue.Replace(tracks);
+        queue.ShuffleEnabled = true;
+        queue.RepeatMode = PlaybackRepeatMode.All;
+
+        queue.Next();
+        queue.Next();
+        var currentAtCycleEnd = queue.Current;
+
+        var firstOfNextCycle = queue.Next();
+
+        Assert.NotNull(firstOfNextCycle);
+        Assert.NotSame(currentAtCycleEnd, firstOfNextCycle);
+    }
+
+    [Fact]
     public void ShufflePreviousWithoutHistory_KeepsCurrentTrack()
     {
         var tracks = new[] { CreateTrack("one"), CreateTrack("two") };
