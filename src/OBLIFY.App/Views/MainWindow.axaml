@@ -56,7 +56,7 @@
           <ListBox Grid.Row="1" ItemsSource="{Binding FilteredTracks}"
                    Background="Transparent" BorderThickness="0"
                    ScrollViewer.VerticalScrollBarVisibility="Auto">
-              <ItemsControl.ItemTemplate>
+              <ListBox.ItemTemplate>
                 <DataTemplate>
                   <Border Padding="8,9" CornerRadius="6">
                     <Grid ColumnDefinitions="38,*,*,Auto,Auto" ColumnSpacing="12">
@@ -75,7 +75,7 @@
                     </Grid>
                   </Border>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
+              </ListBox.ItemTemplate>
           </ListBox>
         </Grid>
       </Border>
