@@ -3,19 +3,37 @@ using OBLIFY.Core.Models;
 
 namespace OBLIFY.Core.Playback;
 
-/// <summary>In-memory playback queue with sequential, shuffle and repeat behavior.</summary>
+/// <summary>In-memory playback queue with sequential, cycle-based shuffle and repeat behavior.</summary>
 public sealed class PlaybackQueue
 {
     private readonly List<Track> _tracks = [];
     private readonly Stack<int> _shuffleHistory = [];
+    private readonly List<int> _shuffleBag = [];
     private readonly Random _random;
+    private bool _shuffleEnabled;
+    private bool _shuffleCycleStarted;
 
     public PlaybackQueue(Random? random = null) => _random = random ?? Random.Shared;
 
     public IReadOnlyList<Track> Tracks => _tracks.AsReadOnly();
     public int CurrentIndex { get; private set; } = -1;
     public Track? Current => CurrentIndex >= 0 && CurrentIndex < _tracks.Count ? _tracks[CurrentIndex] : null;
-    public bool ShuffleEnabled { get; set; }
+
+    public bool ShuffleEnabled
+    {
+        get => _shuffleEnabled;
+        set
+        {
+            if (_shuffleEnabled == value)
+                return;
+
+            _shuffleEnabled = value;
+            _shuffleBag.Clear();
+            _shuffleHistory.Clear();
+            _shuffleCycleStarted = false;
+        }
+    }
+
     public PlaybackRepeatMode RepeatMode { get; set; }
 
     public void Replace(IEnumerable<Track> tracks, int startIndex = 0)
@@ -25,6 +43,8 @@ public sealed class PlaybackQueue
         _tracks.Clear();
         _tracks.AddRange(snapshot);
         _shuffleHistory.Clear();
+        _shuffleBag.Clear();
+        _shuffleCycleStarted = false;
         CurrentIndex = _tracks.Count == 0 ? -1 : Math.Clamp(startIndex, 0, _tracks.Count - 1);
     }
 
@@ -34,6 +54,8 @@ public sealed class PlaybackQueue
         _tracks.Add(track);
         if (CurrentIndex < 0)
             CurrentIndex = 0;
+        else if (ShuffleEnabled && _shuffleCycleStarted)
+            _shuffleBag.Add(_tracks.Count - 1);
     }
 
     public Track? Next() => Advance(reachedEnd: false);
@@ -90,10 +112,33 @@ public sealed class PlaybackQueue
         if (_tracks.Count == 1)
             return RepeatMode == PlaybackRepeatMode.All ? CurrentIndex : -1;
 
-        var candidates = Enumerable.Range(0, _tracks.Count)
-            .Where(index => index != CurrentIndex)
-            .ToArray();
+        if (_shuffleBag.Count == 0)
+        {
+            if (_shuffleCycleStarted && RepeatMode != PlaybackRepeatMode.All)
+                return -1;
 
-        return candidates.Length == 0 ? -1 : candidates[_random.Next(candidates.Length)];
+            RefillShuffleBag();
+            _shuffleCycleStarted = true;
+        }
+
+        if (_shuffleBag.Count == 0)
+            return -1;
+
+        var last = _shuffleBag.Count - 1;
+        var nextIndex = _shuffleBag[last];
+        _shuffleBag.RemoveAt(last);
+        return nextIndex;
+    }
+
+    private void RefillShuffleBag()
+    {
+        _shuffleBag.Clear();
+        _shuffleBag.AddRange(Enumerable.Range(0, _tracks.Count).Where(index => index != CurrentIndex));
+
+        for (var index = _shuffleBag.Count - 1; index > 0; index--)
+        {
+            var swapIndex = _random.Next(index + 1);
+            (_shuffleBag[index], _shuffleBag[swapIndex]) = (_shuffleBag[swapIndex], _shuffleBag[index]);
+        }
     }
 }
