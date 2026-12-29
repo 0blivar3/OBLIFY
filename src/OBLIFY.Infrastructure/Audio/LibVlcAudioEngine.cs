@@ -7,7 +7,7 @@ namespace OBLIFY.Infrastructure.Audio;
 /// <summary>
 /// Audio-only LibVLC adapter. The UI and domain layers depend only on IAudioEngine.
 /// </summary>
-public sealed class LibVlcAudioEngine : IAudioEngine
+public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
 {
     private readonly LibVLC _libVlc;
     private readonly MediaPlayer _mediaPlayer;
@@ -134,6 +134,8 @@ public sealed class LibVlcAudioEngine : IAudioEngine
         PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     public ValueTask DisposeAsync()
     {
