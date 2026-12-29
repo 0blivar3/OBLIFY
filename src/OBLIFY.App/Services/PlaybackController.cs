@@ -80,7 +80,7 @@ public sealed class PlaybackController : IAsyncDisposable
 
     public void SetRepeatMode(PlaybackRepeatMode mode) => Queue.RepeatMode = mode;
 
-    private async Task StartCurrentAsync(CancellationToken cancellationToken)
+    private async Task StartCurrentAsync(CancellationToken cancellationToken = default)
     {
         var track = Queue.Current;
         if (track is null)
