@@ -105,7 +105,13 @@
             <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='OBLIFY'}" FontSize="12" Foreground="#A7A7A7"/>
           </StackPanel>
         </StackPanel>
-        <TextBlock Grid.Column="1" Text="Select a track and press Play" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Button Content="|◀" Command="{Binding PreviousCommand}"/>
+          <Button Content="Pause" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding IsPlaying}"/>
+          <Button Content="Play" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding !IsPlaying}"/>
+          <Button Content="▶|" Command="{Binding NextCommand}"/>
+          <Button Content="Stop" Command="{Binding StopCommand}"/>
+        </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="Volume" Foreground="#A7A7A7" VerticalAlignment="Center"/>
           <TextBlock Text="100%" VerticalAlignment="Center"/>
