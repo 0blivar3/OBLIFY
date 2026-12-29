@@ -143,13 +143,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadLibraryAsync()
     {
-        var tracks = await _libraryService.GetTracksAsync();
-        Tracks.Clear();
-        foreach (var track in tracks)
-            Tracks.Add(track);
-        RefreshFilteredTracks();
-        if (Tracks.Count > 0 && LibraryStatus.StartsWith("Choose a folder", StringComparison.Ordinal))
-            LibraryStatus = $"{Tracks.Count} tracks in your library";
+        try
+        {
+            var tracks = await _libraryService.GetTracksAsync();
+            Tracks.Clear();
+            foreach (var track in tracks)
+                Tracks.Add(track);
+            RefreshFilteredTracks();
+            if (Tracks.Count > 0 && LibraryStatus.StartsWith("Choose a folder", StringComparison.Ordinal))
+                LibraryStatus = $"{Tracks.Count} tracks in your library";
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not load library: {exception.Message}";
+        }
     }
 
     private void RefreshFilteredTracks()
@@ -167,7 +174,14 @@ public partial class MainWindowViewModel : ObservableObject
             FilteredTracks.Add(track);
     }
 
-    private void OnCurrentTrackChanged(Track? track) => CurrentTrack = track;
+    private void OnCurrentTrackChanged(Track? track) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            CurrentTrack = track;
+            if (track is null)
+                IsPlaying = false;
+        });
 
-    private void OnPlaybackError(string message) => LibraryStatus = $"Playback error: {message}";
+    private void OnPlaybackError(string message) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => LibraryStatus = $"Playback error: {message}");
 }
