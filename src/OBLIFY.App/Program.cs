@@ -5,6 +5,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using OBLIFY.App.ViewModels;
 using OBLIFY.App.Services;
+using OBLIFY.Core.Interfaces;
+using OBLIFY.Core.Playback;
+using OBLIFY.Infrastructure.Audio;
 using OBLIFY.Infrastructure.Database;
 using Serilog;
 
@@ -28,6 +31,8 @@ internal static class Program
                 services.AddDbContext<OblifyDbContext>(options =>
                     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
                 services.AddSingleton<MainWindowViewModel>();
+                services.AddSingleton<PlaybackQueue>();
+                services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
