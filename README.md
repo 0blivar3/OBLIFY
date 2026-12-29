@@ -44,6 +44,7 @@ The interface intentionally does not pretend that unfinished features work.
 - `OBLIFY.Core` — domain models, playback queue, enums and application contracts.
 - `OBLIFY.Infrastructure` — SQLite persistence and LibVLC audio adapter.
 - `OBLIFY.Core.Tests` — domain and playback queue tests.
+- `OBLIFY.Infrastructure.Tests` — scanner integration and failure-path tests.
 
 ## Build
 
