@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using OBLIFY.App.ViewModels;
+using OBLIFY.App.Services;
 using OBLIFY.Infrastructure.Database;
 using Serilog;
 
@@ -27,6 +28,7 @@ internal static class Program
                 services.AddDbContext<OblifyDbContext>(options =>
                     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
                 services.AddSingleton<MainWindowViewModel>();
+                services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
