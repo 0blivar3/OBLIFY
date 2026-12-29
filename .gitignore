@@ -1,0 +1,29 @@
+# .NET
+[Bb]in/
+[Oo]bj/
+[Ll]ogs/
+*.user
+*.suo
+*.cache
+*.tmp
+*.log
+
+# IDE
+.vs/
+.idea/
+.vscode/
+*.sln.iml
+
+# Avalonia
+**/Generated/
+**/obj/
+
+# Local app data
+*.db
+*.db-shm
+*.db-wal
+appsettings.Local.json
+
+# Build output
+artifacts/
+publish/
