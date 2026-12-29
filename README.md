@@ -6,13 +6,13 @@ OBLIFY is a local-first desktop music player focused on high-quality playback, p
 
 ## Current status
 
-The repository is in **Phase 1 — Foundation**. The initial Avalonia desktop shell, modular solution, core track model, audio-engine contract, SQLite context and CI foundation are being established. Playback, library scanning and statistics are not yet implemented; the UI deliberately labels these capabilities as upcoming rather than simulating them.
+The repository is in **Phase 1 — Foundation**. The initial Avalonia desktop shell, modular solution, core track model, audio-engine contract, SQLite persistence and EF Core migration pipeline are in place. Playback, library scanning and statistics are not yet implemented; the UI deliberately labels these capabilities as upcoming rather than simulating them.
 
 ## Technology
 
 - C# / .NET 10
 - Avalonia UI and MVVM
-- SQLite with Entity Framework Core
+- SQLite with Entity Framework Core migrations
 - Serilog
 - xUnit
 
@@ -29,7 +29,7 @@ Install the .NET 10 SDK. Run `dotnet restore OBLIFY.slnx`, `dotnet build OBLIFY.
 
 ## Data and privacy
 
-The application stores its SQLite database and logs under the current user's local application data directory. Music files are not copied or modified by the foundation.
+The application stores its SQLite database and logs under the current user's local application data directory. Database schema changes are applied through EF Core migrations at startup. Music files are not copied or modified by the foundation.
 
 ## Roadmap
 
