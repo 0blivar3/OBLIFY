@@ -47,7 +47,7 @@ internal static class Program
     {
         if (_host is null) return;
         _host.StopAsync().GetAwaiter().GetResult();
-        _host.Dispose();
+        _host.DisposeAsync().AsTask().GetAwaiter().GetResult();
         Log.CloseAndFlush();
     }
 
