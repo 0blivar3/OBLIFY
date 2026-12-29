@@ -10,6 +10,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly LibraryService _libraryService;
     private readonly PlaybackController _playbackController;
+    private CancellationTokenSource? _scanCancellation;
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
@@ -50,6 +51,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         IsScanning = true;
+        _scanCancellation = new CancellationTokenSource();
         ScanProgressText = "Preparing scan…";
         LibraryStatus = "Scanning audio files…";
         try
@@ -59,9 +61,14 @@ public partial class MainWindowViewModel : ObservableObject
                     ? "No supported audio files found."
                     : $"Scanning {update.Completed + 1} / {update.Total}: {update.CurrentFile}");
 
-            var result = await _libraryService.ScanFolderAsync(FolderPath, progress);
+            var result = await _libraryService.ScanFolderAsync(FolderPath, progress, _scanCancellation.Token);
             await LoadLibraryAsync();
             LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated · {result.Failed} skipped";
+            ScanProgressText = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            LibraryStatus = "Library scan cancelled.";
             ScanProgressText = string.Empty;
         }
         catch (Exception exception)
@@ -71,9 +78,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
             IsScanning = false;
         }
     }
+
+    [RelayCommand]
+    private void CancelScan() => _scanCancellation?.Cancel();
 
     [RelayCommand]
     private async Task PlayTrackAsync(Track? track)
