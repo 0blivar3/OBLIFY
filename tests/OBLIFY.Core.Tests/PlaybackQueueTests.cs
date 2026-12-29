@@ -67,6 +67,17 @@ public sealed class PlaybackQueueTests
     }
 
     [Fact]
+    public void ShufflePreviousWithoutHistory_KeepsCurrentTrack()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two") };
+        var queue = new PlaybackQueue(new Random(42));
+        queue.Replace(tracks);
+        queue.ShuffleEnabled = true;
+
+        Assert.Same(tracks[0], queue.Previous());
+    }
+
+    [Fact]
     public void EmptyQueue_ReturnsNull()
     {
         var queue = new PlaybackQueue();
