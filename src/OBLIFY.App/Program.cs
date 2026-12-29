@@ -33,6 +33,7 @@ internal static class Program
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<PlaybackQueue>();
                 services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
+                services.AddSingleton<PlaybackController>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
