@@ -7,7 +7,7 @@ using OBLIFY.Core.Playback;
 namespace OBLIFY.App.Services;
 
 /// <summary>Coordinates the domain queue with the audio engine and advances automatically at track end.</summary>
-public sealed class PlaybackController : IAsyncDisposable
+public sealed class PlaybackController : IAsyncDisposable, IDisposable
 {
     private readonly IAudioEngine _audioEngine;
     private readonly ILogger<PlaybackController> _logger;
@@ -118,6 +118,8 @@ public sealed class PlaybackController : IAsyncDisposable
     private void OnPlaybackError(string message) => PlaybackError?.Invoke(message);
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     public ValueTask DisposeAsync()
     {
