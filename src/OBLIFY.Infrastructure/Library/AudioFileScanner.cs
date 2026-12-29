@@ -12,7 +12,7 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac",
+        ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac",
         ".wma", ".aiff", ".aif", ".ape", ".wv", ".mpc", ".tta", ".dsf", ".dff", ".m4b", ".m4p", ".mpp"
     };
 
