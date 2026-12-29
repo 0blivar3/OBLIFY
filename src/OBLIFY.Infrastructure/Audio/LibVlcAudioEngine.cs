@@ -11,6 +11,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine
 {
     private readonly LibVLC _libVlc;
     private readonly MediaPlayer _mediaPlayer;
+    private Media? _currentMedia;
     private bool _disposed;
 
     public event Action<TimeSpan>? PositionChanged;
@@ -47,14 +48,21 @@ public sealed class LibVlcAudioEngine : IAudioEngine
             throw new FileNotFoundException(message, track.FilePath);
         }
 
+        Media? media = null;
         try
         {
-            var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
+            media = new Media(_libVlc, track.FilePath, FromType.FromPath);
             if (!_mediaPlayer.Play(media))
                 throw new InvalidOperationException($"LibVLC could not start playback: {track.FilePath}");
+
+            var previousMedia = _currentMedia;
+            _currentMedia = media;
+            media = null;
+            previousMedia?.Dispose();
         }
         catch (Exception exception)
         {
+            media?.Dispose();
             PlaybackError?.Invoke(exception.Message);
             throw;
         }
@@ -83,6 +91,8 @@ public sealed class LibVlcAudioEngine : IAudioEngine
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         _mediaPlayer.Stop();
+        _currentMedia?.Dispose();
+        _currentMedia = null;
         return Task.CompletedTask;
     }
 
@@ -135,7 +145,10 @@ public sealed class LibVlcAudioEngine : IAudioEngine
         _mediaPlayer.LengthChanged -= OnLengthChanged;
         _mediaPlayer.EndReached -= OnEndReached;
         _mediaPlayer.EncounteredError -= OnEncounteredError;
+        _mediaPlayer.Stop();
         _mediaPlayer.Dispose();
+        _currentMedia?.Dispose();
+        _currentMedia = null;
         _libVlc.Dispose();
         return ValueTask.CompletedTask;
     }
