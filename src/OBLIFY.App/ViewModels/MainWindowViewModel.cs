@@ -24,6 +24,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _scanProgressText = string.Empty;
     [ObservableProperty] private Track? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
+    [ObservableProperty] private double _volumePercent = 100;
 
     public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController)
     {
@@ -137,6 +138,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
         await _playbackController.StopAsync();
         IsPlaying = false;
+    }
+
+    public async Task SetVolumeAsync(float volume)
+    {
+        await _playbackController.SetVolumeAsync(volume);
+        VolumePercent = Math.Clamp(volume * 100, 0, 100);
     }
 
     partial void OnSearchTextChanged(string value) => RefreshFilteredTracks();
