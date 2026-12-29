@@ -9,6 +9,7 @@ using OBLIFY.Core.Interfaces;
 using OBLIFY.Core.Playback;
 using OBLIFY.Infrastructure.Audio;
 using OBLIFY.Infrastructure.Database;
+using OBLIFY.Infrastructure.Library;
 using Serilog;
 
 namespace OBLIFY.App;
