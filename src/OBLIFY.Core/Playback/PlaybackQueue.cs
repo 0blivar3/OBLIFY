@@ -44,9 +44,10 @@ public sealed class PlaybackQueue
         if (_tracks.Count == 0 || CurrentIndex < 0)
             return null;
 
-        if (ShuffleEnabled && _shuffleHistory.TryPop(out var previousIndex))
+        if (ShuffleEnabled)
         {
-            CurrentIndex = previousIndex;
+            if (_shuffleHistory.TryPop(out var previousIndex))
+                CurrentIndex = previousIndex;
             return Current;
         }
 
@@ -92,9 +93,6 @@ public sealed class PlaybackQueue
             .Where(index => index != CurrentIndex)
             .ToArray();
 
-        if (candidates.Length == 0)
-            return -1;
-
-        return candidates[_random.Next(candidates.Length)];
+        return candidates.Length == 0 ? -1 : candidates[_random.Next(candidates.Length)];
     }
 }
