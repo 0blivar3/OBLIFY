@@ -122,7 +122,7 @@ public sealed class AudioFileScanner
         return new Track
         {
             FilePath = fullPath,
-            Title = title,
+            Title = title!,
             Artist = FirstNonEmpty(tag.FirstPerformer, "Unknown Artist")!,
             Album = FirstNonEmpty(tag.Album, "Unknown Album")!,
             AlbumArtist = FirstNonEmpty(tag.FirstAlbumArtist, null),
