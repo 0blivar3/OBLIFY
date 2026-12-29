@@ -11,7 +11,7 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
 {
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasAnnotation("ProductVersion", "10.0.1");
+        modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
         modelBuilder.Entity("OBLIFY.Core.Models.Track", b =>
         {
