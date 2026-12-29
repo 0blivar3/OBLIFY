@@ -31,10 +31,13 @@ public sealed class LibraryService(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OBLIFY");
         var artworkDirectory = Path.Combine(dataDirectory, "Artwork");
 
-        var scannedTracks = await scanner.ScanFolderAsync(folderPath, artworkDirectory, progress, cancellationToken);
+        var scanResult = await scanner.ScanFolderAsync(folderPath, artworkDirectory, progress, cancellationToken);
+        var scannedTracks = scanResult.Tracks;
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Tracks.ToListAsync(cancellationToken);
-        var existingByPath = existing.ToDictionary(track => track.FilePath, StringComparer.OrdinalIgnoreCase);
+        var existingByPath = existing
+            .GroupBy(track => track.FilePath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var added = 0;
         var updated = 0;
 
@@ -57,6 +60,6 @@ public sealed class LibraryService(
         logger.LogInformation("Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated.",
             folderPath, scannedTracks.Count, added, updated);
 
-        return new LibraryScanResult(scannedTracks.Count, added, updated, 0);
+        return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed);
     }
 }
