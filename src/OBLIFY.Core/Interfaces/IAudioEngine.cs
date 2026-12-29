@@ -3,9 +3,9 @@ namespace OBLIFY.Core.Interfaces;
 
 public interface IAudioEngine : IAsyncDisposable
 {
-    event EventHandler<TimeSpan>? PositionChanged;
-    event EventHandler<TimeSpan>? DurationChanged;
-    event EventHandler<string>? PlaybackError;
+    event Action<TimeSpan>? PositionChanged;
+    event Action<TimeSpan>? DurationChanged;
+    event Action<string>? PlaybackError;
     event EventHandler? EndReached;
     bool IsPlaying { get; }
     TimeSpan Position { get; }
