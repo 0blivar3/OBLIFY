@@ -78,6 +78,19 @@ public sealed class PlaybackQueueTests
     }
 
     [Fact]
+    public void ReplaceWithCurrentTracks_PreservesQueue()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two") };
+        var queue = new PlaybackQueue();
+        queue.Replace(tracks);
+
+        queue.Replace(queue.Tracks);
+
+        Assert.Equal(2, queue.Tracks.Count);
+        Assert.Same(tracks[0], queue.Current);
+    }
+
+    [Fact]
     public void EmptyQueue_ReturnsNull()
     {
         var queue = new PlaybackQueue();
