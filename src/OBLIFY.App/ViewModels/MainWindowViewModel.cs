@@ -1,12 +1,36 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OBLIFY.App.Services;
+using OBLIFY.Core.Models;
 
 namespace OBLIFY.App.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
-    [ObservableProperty] private string _currentSection = "Home";
+    private readonly LibraryService _libraryService;
+    private readonly PlaybackController _playbackController;
+
+    public ObservableCollection<Track> Tracks { get; } = [];
+    public ObservableCollection<Track> FilteredTracks { get; } = [];
+
+    [ObservableProperty] private string _currentSection = "Your Library";
     [ObservableProperty] private bool _isRightPanelOpen = true;
+    [ObservableProperty] private string _folderPath = string.Empty;
+    [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private string _libraryStatus = "Choose a folder to scan your music.";
+    [ObservableProperty] private string _scanProgressText = string.Empty;
+    [ObservableProperty] private Track? _currentTrack;
+
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController)
+    {
+        _libraryService = libraryService;
+        _playbackController = playbackController;
+        _playbackController.CurrentTrackChanged += OnCurrentTrackChanged;
+        _playbackController.PlaybackError += OnPlaybackError;
+        _ = LoadLibraryAsync();
+    }
 
     [RelayCommand]
     private void Navigate(string section)
@@ -17,4 +41,84 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleRightPanel() => IsRightPanelOpen = !IsRightPanelOpen;
+
+    [RelayCommand]
+    private async Task ScanFolderAsync()
+    {
+        if (IsScanning || string.IsNullOrWhiteSpace(FolderPath))
+            return;
+
+        IsScanning = true;
+        ScanProgressText = "Preparing scan…";
+        LibraryStatus = "Scanning audio files…";
+        try
+        {
+            var progress = new Progress<(int Completed, int Total, string CurrentFile)>(update =>
+                ScanProgressText = update.Total == 0
+                    ? "No supported audio files found."
+                    : $"Scanning {update.Completed + 1} / {update.Total}: {update.CurrentFile}");
+
+            var result = await _libraryService.ScanFolderAsync(FolderPath, progress);
+            await LoadLibraryAsync();
+            LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated";
+            ScanProgressText = string.Empty;
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Scan failed: {exception.Message}";
+            ScanProgressText = string.Empty;
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayTrackAsync(Track? track)
+    {
+        if (track is null)
+            return;
+
+        try
+        {
+            await _playbackController.PlayQueueAsync(FilteredTracks, FilteredTracks.IndexOf(track));
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Playback failed: {exception.Message}";
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => RefreshFilteredTracks();
+
+    private async Task LoadLibraryAsync()
+    {
+        var tracks = await _libraryService.GetTracksAsync();
+        Tracks.Clear();
+        foreach (var track in tracks)
+            Tracks.Add(track);
+        RefreshFilteredTracks();
+        if (Tracks.Count > 0 && LibraryStatus.StartsWith("Choose a folder", StringComparison.Ordinal))
+            LibraryStatus = $"{Tracks.Count} tracks in your library";
+    }
+
+    private void RefreshFilteredTracks()
+    {
+        var query = SearchText.Trim();
+        var matches = string.IsNullOrEmpty(query)
+            ? Tracks
+            : Tracks.Where(track =>
+                track.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                track.Artist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                track.Album.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+        FilteredTracks.Clear();
+        foreach (var track in matches)
+            FilteredTracks.Add(track);
+    }
+
+    private void OnCurrentTrackChanged(Track? track) => CurrentTrack = track;
+
+    private void OnPlaybackError(string message) => LibraryStatus = $"Playback error: {message}";
 }
