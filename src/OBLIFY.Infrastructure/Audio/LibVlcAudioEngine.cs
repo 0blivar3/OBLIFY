@@ -49,7 +49,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine
 
         try
         {
-            using var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
+            var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
             if (!_mediaPlayer.Play(media))
                 throw new InvalidOperationException($"LibVLC could not start playback: {track.FilePath}");
         }
