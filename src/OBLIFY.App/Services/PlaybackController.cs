@@ -53,8 +53,11 @@ public sealed class PlaybackController : IAsyncDisposable
     public Task ResumeAsync(CancellationToken cancellationToken = default) =>
         _audioEngine.ResumeAsync(cancellationToken);
 
-    public Task StopAsync(CancellationToken cancellationToken = default) =>
-        _audioEngine.StopAsync(cancellationToken);
+    public async Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        await _audioEngine.StopAsync(cancellationToken);
+        CurrentTrackChanged?.Invoke(null);
+    }
 
     public Task SeekAsync(TimeSpan position, CancellationToken cancellationToken = default) =>
         _audioEngine.SeekAsync(position, cancellationToken);
