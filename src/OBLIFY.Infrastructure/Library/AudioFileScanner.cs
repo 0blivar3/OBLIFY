@@ -29,41 +29,48 @@ public sealed class AudioFileScanner
             throw new DirectoryNotFoundException($"Music folder does not exist: {folderPath}");
 
         Directory.CreateDirectory(artworkCacheDirectory);
-        var paths = await Task.Run(() => EnumerateAudioFiles(folderPath, cancellationToken), cancellationToken);
-        var tracks = new List<Track>(paths.Count);
-        var failed = 0;
-
-        for (var index = 0; index < paths.Count; index++)
+        return await Task.Run(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = paths[index];
-            progress?.Report((index, paths.Count, Path.GetFileName(path)));
+            var paths = EnumerateAudioFiles(folderPath, cancellationToken);
+            var tracks = new List<Track>(paths.Count);
+            var failed = 0;
 
-            try
+            for (var index = 0; index < paths.Count; index++)
             {
-                var track = await Task.Run(() => ReadTrack(path, artworkCacheDirectory), cancellationToken);
-                if (track is not null)
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = paths[index];
+                progress?.Report((index, paths.Count, Path.GetFileName(path)));
+
+                try
+                {
+                    var track = ReadTrack(path, artworkCacheDirectory);
                     tracks.Add(track);
+                }
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    failed++;
+                }
             }
-            catch (Exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                failed++;
-            }
-        }
 
-        progress?.Report((paths.Count, paths.Count, string.Empty));
-        return new AudioScanResult(tracks, failed);
+            progress?.Report((paths.Count, paths.Count, string.Empty));
+            return new AudioScanResult(tracks, failed);
+        }, cancellationToken);
     }
 
     private static List<string> EnumerateAudioFiles(string rootPath, CancellationToken cancellationToken)
     {
         var files = new List<string>();
+        var visitedDirectories = new HashSet<string>(OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var pendingDirectories = new Stack<string>();
         pendingDirectories.Push(Path.GetFullPath(rootPath));
 
         while (pendingDirectories.TryPop(out var directory))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!visitedDirectories.Add(directory))
+                continue;
+
             try
             {
                 foreach (var file in Directory.EnumerateFiles(directory))
@@ -74,7 +81,15 @@ public sealed class AudioFileScanner
                 }
 
                 foreach (var subdirectory in Directory.EnumerateDirectories(directory))
-                    pendingDirectories.Push(subdirectory);
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(subdirectory) & FileAttributes.ReparsePoint) == 0)
+                            pendingDirectories.Push(subdirectory);
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
             }
             catch (UnauthorizedAccessException)
             {
