@@ -17,6 +17,7 @@ Implemented:
 - Playback controller that connects the queue to the audio engine and advances automatically when a track ends.
 - Recursive local audio scanning with TagLib# metadata extraction and cached embedded artwork.
 - SQLite library synchronization, duplicate path protection, search and track playback from the library screen.
+- Playback bar with previous/next, play/pause, stop and volume slider.
 - Native folder picker, scan progress and cancellation.
 - CI workflow for restore, Release build and tests.
 
