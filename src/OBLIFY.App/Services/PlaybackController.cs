@@ -90,11 +90,14 @@ public sealed class PlaybackController : IAsyncDisposable
         CurrentTrackChanged?.Invoke(track);
     }
 
-    private async void OnEndReached(object? sender, EventArgs args)
+    private void OnEndReached(object? sender, EventArgs args)
     {
-        if (_disposed)
-            return;
+        if (!_disposed)
+            _ = Task.Run(AdvanceAfterEndAsync);
+    }
 
+    private async Task AdvanceAfterEndAsync()
+    {
         try
         {
             if (Queue.AdvanceOnEnd() is not null)
