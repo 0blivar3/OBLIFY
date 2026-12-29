@@ -25,6 +25,7 @@ public sealed class AudioFileScannerTests
         Directory.CreateDirectory(Path.Combine(folder.Path, "nested"));
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), "not music");
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "nested", "cover.png"), "not music");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "nested", "video.mp4"), "not an audio-only file");
         var scanner = new AudioFileScanner(NullLogger<AudioFileScanner>.Instance);
 
         var result = await scanner.ScanFolderAsync(folder.Path, Path.Combine(folder.Path, "artwork"));
