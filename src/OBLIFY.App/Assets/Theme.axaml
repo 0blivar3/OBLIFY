@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Color x:Key="AppBackgroundColor">#121212</Color>
+  <Color x:Key="SidebarBackgroundColor">#181818</Color>
+  <Color x:Key="CardBackgroundColor">#202020</Color>
+  <Color x:Key="AccentColor">#A970FF</Color>
+  <SolidColorBrush x:Key="AppBackground" Color="{DynamicResource AppBackgroundColor}"/>
+  <SolidColorBrush x:Key="SidebarBackground" Color="{DynamicResource SidebarBackgroundColor}"/>
+  <SolidColorBrush x:Key="CardBackground" Color="{DynamicResource CardBackgroundColor}"/>
+  <SolidColorBrush x:Key="OblifyAccent" Color="{DynamicResource AccentColor}"/>
+</ResourceDictionary>
