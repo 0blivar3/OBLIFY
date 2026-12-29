@@ -11,6 +11,8 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 {
     private readonly IAudioEngine _audioEngine;
     private readonly ILogger<PlaybackController> _logger;
+    private readonly SemaphoreSlim _transitionGate = new(1, 1);
+    private long _playbackGeneration;
     private bool _disposed;
 
     public PlaybackQueue Queue { get; }
@@ -30,11 +32,10 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         _audioEngine.PlaybackError += OnPlaybackError;
     }
 
-    public async Task PlayAsync(Track track, CancellationToken cancellationToken = default)
+    public Task PlayAsync(Track track, CancellationToken cancellationToken = default)
     {
-        ThrowIfDisposed();
-        Queue.Replace([track]);
-        await StartCurrentAsync(cancellationToken);
+        ArgumentNullException.ThrowIfNull(track);
+        return PlayQueueAsync([track], cancellationToken: cancellationToken);
     }
 
     public async Task PlayQueueAsync(
@@ -43,8 +44,18 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        Queue.Replace(tracks, startIndex);
-        await StartCurrentAsync(cancellationToken);
+        ArgumentNullException.ThrowIfNull(tracks);
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref _playbackGeneration);
+            Queue.Replace(tracks, startIndex);
+            await StartCurrentAsync(cancellationToken);
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
     }
 
     public Task PauseAsync(CancellationToken cancellationToken = default) =>
@@ -55,8 +66,18 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
-        await _audioEngine.StopAsync(cancellationToken);
-        CurrentTrackChanged?.Invoke(null);
+        ThrowIfDisposed();
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref _playbackGeneration);
+            await _audioEngine.StopAsync(cancellationToken);
+            CurrentTrackChanged?.Invoke(null);
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
     }
 
     public Task SeekAsync(TimeSpan position, CancellationToken cancellationToken = default) =>
@@ -68,15 +89,33 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     public async Task NextAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        if (Queue.Next() is not null)
-            await StartCurrentAsync(cancellationToken);
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref _playbackGeneration);
+            if (Queue.Next() is not null)
+                await StartCurrentAsync(cancellationToken);
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
     }
 
     public async Task PreviousAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        if (Queue.Previous() is not null)
-            await StartCurrentAsync(cancellationToken);
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref _playbackGeneration);
+            if (Queue.Previous() is not null)
+                await StartCurrentAsync(cancellationToken);
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
     }
 
     public void SetShuffle(bool enabled) => Queue.ShuffleEnabled = enabled;
@@ -95,18 +134,32 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 
     private void OnEndReached(object? sender, EventArgs args)
     {
-        if (!_disposed)
-            _ = Task.Run(AdvanceAfterEndAsync);
+        if (_disposed)
+            return;
+
+        var generation = Interlocked.Read(ref _playbackGeneration);
+        _ = Task.Run(() => AdvanceAfterEndAsync(generation));
     }
 
-    private async Task AdvanceAfterEndAsync()
+    private async Task AdvanceAfterEndAsync(long generation)
     {
         try
         {
-            if (Queue.AdvanceOnEnd() is not null)
-                await StartCurrentAsync();
-            else
-                CurrentTrackChanged?.Invoke(null);
+            await _transitionGate.WaitAsync();
+            try
+            {
+                if (_disposed || generation != Interlocked.Read(ref _playbackGeneration))
+                    return;
+
+                if (Queue.AdvanceOnEnd() is not null)
+                    await StartCurrentAsync();
+                else
+                    CurrentTrackChanged?.Invoke(null);
+            }
+            finally
+            {
+                _transitionGate.Release();
+            }
         }
         catch (Exception exception)
         {
