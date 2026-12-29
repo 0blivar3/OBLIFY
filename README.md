@@ -6,7 +6,7 @@ OBLIFY is a local-first desktop music player focused on high-quality playback, p
 
 ## Current status
 
-The project is progressing through **Phase 2 — Audio Engine**.
+The project is progressing through **Phase 3 — Music Library**.
 
 Implemented:
 - Avalonia desktop shell and modular solution.
@@ -15,11 +15,14 @@ Implemented:
 - LibVLCSharp audio adapter with play, pause, resume, stop, seek, volume, playback-position and duration events.
 - Playback queue with sequential playback, shuffle, repeat-one, repeat-all and previous-track history.
 - Playback controller that connects the queue to the audio engine and advances automatically when a track ends.
+- Recursive local audio scanning with TagLib# metadata extraction and cached embedded artwork.
+- SQLite library synchronization, duplicate path protection, search and track playback from the library screen.
+- Native folder picker, scan progress and cancellation.
 - CI workflow for restore, Release build and tests.
 
 Not implemented yet:
-- Library scanning and metadata extraction.
-- A user-facing track browser and connected playback controls.
+- Persistent playlists and liked songs.
+- Full artwork presentation and library organization tools.
 - Persistent playlists, listening history and statistics.
 - Wrapped, Music DNA and Audio Inspector.
 
@@ -62,7 +65,7 @@ The application stores its SQLite database and logs under the current user's loc
 
 1. Foundation — application shell, persistence, DI, themes and navigation.
 2. Audio engine — LibVLCSharp playback, queue, transport controls and error handling.
-3. Library — asynchronous scanning, TagLib# metadata and artwork cache.
+3. Library — recursive scanning, TagLib# metadata, artwork cache and track search.
 4. Statistics — listening sessions, analytics and Music Calendar.
 5. Wrapped — monthly/yearly recaps, Music DNA and exports.
 6. Polish — accessibility, performance, packaging and release validation.
