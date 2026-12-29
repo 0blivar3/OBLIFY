@@ -25,7 +25,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine
 
     public LibVlcAudioEngine()
     {
-        Core.Initialize();
+        LibVLCSharp.Shared.Core.Initialize();
         _libVlc = new LibVLC("--no-video", "--quiet");
         _mediaPlayer = new MediaPlayer(_libVlc);
         _mediaPlayer.TimeChanged += OnTimeChanged;
