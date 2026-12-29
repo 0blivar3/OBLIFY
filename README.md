@@ -6,26 +6,53 @@ OBLIFY is a local-first desktop music player focused on high-quality playback, p
 
 ## Current status
 
-The repository is in **Phase 1 — Foundation**. The initial Avalonia desktop shell, modular solution, core track model, audio-engine contract, SQLite persistence and EF Core migration pipeline are in place. Playback, library scanning and statistics are not yet implemented; the UI deliberately labels these capabilities as upcoming rather than simulating them.
+The project is progressing through **Phase 2 — Audio Engine**.
+
+Implemented:
+- Avalonia desktop shell and modular solution.
+- Core track model and `IAudioEngine` abstraction.
+- SQLite persistence with EF Core migrations.
+- LibVLCSharp audio adapter with play, pause, resume, stop, seek, volume, playback-position and duration events.
+- Playback queue with sequential playback, shuffle, repeat-one, repeat-all and previous-track history.
+- Playback controller that connects the queue to the audio engine and advances automatically when a track ends.
+- CI workflow for restore, Release build and tests.
+
+Not implemented yet:
+- Library scanning and metadata extraction.
+- A user-facing track browser and connected playback controls.
+- Persistent playlists, listening history and statistics.
+- Wrapped, Music DNA and Audio Inspector.
+
+The interface intentionally does not pretend that unfinished features work.
 
 ## Technology
 
 - C# / .NET 10
 - Avalonia UI and MVVM
 - SQLite with Entity Framework Core migrations
+- LibVLCSharp 3.x audio engine
 - Serilog
 - xUnit
 
 ## Projects
 
-- `OBLIFY.App` — desktop application, views and view models.
-- `OBLIFY.Core` — domain models, enums and application contracts.
-- `OBLIFY.Infrastructure` — persistence and infrastructure adapters.
-- `OBLIFY.Core.Tests` — domain tests.
+- `OBLIFY.App` — desktop application, views, view models and playback coordination.
+- `OBLIFY.Core` — domain models, playback queue, enums and application contracts.
+- `OBLIFY.Infrastructure` — SQLite persistence and LibVLC audio adapter.
+- `OBLIFY.Core.Tests` — domain and playback queue tests.
 
 ## Build
 
-Install the .NET 10 SDK. Run `dotnet restore OBLIFY.slnx`, `dotnet build OBLIFY.slnx --configuration Release`, `dotnet test OBLIFY.slnx --configuration Release`, then `dotnet run --project src/OBLIFY.App/OBLIFY.App.csproj`.
+Install the .NET 10 SDK. Run:
+
+```bash
+dotnet restore OBLIFY.slnx
+dotnet build OBLIFY.slnx --configuration Release --no-restore
+dotnet test OBLIFY.slnx --configuration Release --no-build
+dotnet run --project src/OBLIFY.App/OBLIFY.App.csproj
+```
+
+For Windows development and Windows-targeted publishing, the app references the native `VideoLAN.LibVLC.Windows` runtime. When cross-publishing from another OS, specify a Windows Runtime Identifier such as `win-x64` so the native runtime is included.
 
 ## Data and privacy
 
@@ -34,7 +61,7 @@ The application stores its SQLite database and logs under the current user's loc
 ## Roadmap
 
 1. Foundation — application shell, persistence, DI, themes and navigation.
-2. Audio engine — LibVLCSharp playback, queue and transport controls.
+2. Audio engine — LibVLCSharp playback, queue, transport controls and error handling.
 3. Library — asynchronous scanning, TagLib# metadata and artwork cache.
 4. Statistics — listening sessions, analytics and Music Calendar.
 5. Wrapped — monthly/yearly recaps, Music DNA and exports.
@@ -46,4 +73,5 @@ The application stores its SQLite database and logs under the current user's loc
 - No fabricated listening statistics.
 - No destructive operations on original audio files.
 - Async I/O and responsive UI.
+- Keep UI independent from the audio backend.
 - Explicitly identify features that are not implemented yet.
