@@ -29,7 +29,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
-        _playbackController.CurrentTrackChanged += OnCurrentTrackChanged;
+        _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _ = LoadLibraryAsync();
     }
@@ -174,7 +174,7 @@ public partial class MainWindowViewModel : ObservableObject
             FilteredTracks.Add(track);
     }
 
-    private void OnCurrentTrackChanged(Track? track) =>
+    private void OnPlaybackCurrentTrackChanged(Track? track) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             CurrentTrack = track;
