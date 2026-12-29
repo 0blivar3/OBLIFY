@@ -1,0 +1,78 @@
+using OBLIFY.Core.Enums;
+using OBLIFY.Core.Models;
+using OBLIFY.Core.Playback;
+using Xunit;
+
+namespace OBLIFY.Core.Tests;
+
+public sealed class PlaybackQueueTests
+{
+    private static Track CreateTrack(string title) => new()
+    {
+        FilePath = $"/music/{title}.flac",
+        Title = title
+    };
+
+    [Fact]
+    public void Next_AdvancesInOrder_AndStopsAtEnd()
+    {
+        var first = CreateTrack("first");
+        var second = CreateTrack("second");
+        var queue = new PlaybackQueue();
+        queue.Replace([first, second]);
+
+        Assert.Same(second, queue.Next());
+        Assert.Null(queue.Next());
+    }
+
+    [Fact]
+    public void RepeatOne_RepeatsOnlyWhenTrackEnds()
+    {
+        var first = CreateTrack("first");
+        var second = CreateTrack("second");
+        var queue = new PlaybackQueue();
+        queue.Replace([first, second]);
+        queue.RepeatMode = PlaybackRepeatMode.One;
+
+        Assert.Same(first, queue.AdvanceOnEnd());
+        Assert.Same(second, queue.Next());
+    }
+
+    [Fact]
+    public void RepeatAll_WrapsToFirstTrack()
+    {
+        var first = CreateTrack("first");
+        var second = CreateTrack("second");
+        var queue = new PlaybackQueue();
+        queue.Replace([first, second]);
+        queue.RepeatMode = PlaybackRepeatMode.All;
+
+        Assert.Same(second, queue.Next());
+        Assert.Same(first, queue.Next());
+    }
+
+    [Fact]
+    public void Shuffle_PreviousReturnsThePreviouslyPlayedTrack()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three") };
+        var queue = new PlaybackQueue(new Random(42));
+        queue.Replace(tracks);
+        queue.ShuffleEnabled = true;
+
+        var next = queue.Next();
+
+        Assert.NotNull(next);
+        Assert.NotSame(tracks[0], next);
+        Assert.Same(tracks[0], queue.Previous());
+    }
+
+    [Fact]
+    public void EmptyQueue_ReturnsNull()
+    {
+        var queue = new PlaybackQueue();
+
+        Assert.Null(queue.Next());
+        Assert.Null(queue.Previous());
+        Assert.Null(queue.AdvanceOnEnd());
+    }
+}
