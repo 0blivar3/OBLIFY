@@ -40,7 +40,8 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var path = paths[index];
-                progress?.Report((index, paths.Count, Path.GetFileName(path)));
+                if (index == 0 || (index + 1) % 50 == 0 || index == paths.Count - 1)
+                    progress?.Report((index, paths.Count, Path.GetFileName(path)));
 
                 try
                 {
