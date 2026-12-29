@@ -99,6 +99,8 @@ public sealed class PlaybackController : IAsyncDisposable
         {
             if (Queue.AdvanceOnEnd() is not null)
                 await StartCurrentAsync();
+            else
+                CurrentTrackChanged?.Invoke(null);
         }
         catch (Exception exception)
         {
