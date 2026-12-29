@@ -28,12 +28,14 @@ internal static class Program
                 .WriteTo.File(Path.Combine(dataDirectory, "Logs", "oblify-.log"), rollingInterval: RollingInterval.Day))
             .ConfigureServices(services =>
             {
-                services.AddDbContext<OblifyDbContext>(options =>
+                services.AddDbContextFactory<OblifyDbContext>(options =>
                     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<PlaybackQueue>();
                 services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
                 services.AddSingleton<PlaybackController>();
+                services.AddSingleton<AudioFileScanner>();
+                services.AddSingleton<LibraryService>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
