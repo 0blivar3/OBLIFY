@@ -84,7 +84,7 @@ public sealed class AudioFileScanner
                 {
                     try
                     {
-                        if ((File.GetAttributes(subdirectory) & FileAttributes.ReparsePoint) == 0)
+                        if ((System.IO.File.GetAttributes(subdirectory) & FileAttributes.ReparsePoint) == 0)
                             pendingDirectories.Push(subdirectory);
                     }
                     catch (IOException) { }
