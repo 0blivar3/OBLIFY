@@ -1,0 +1,45 @@
+using Avalonia;
+using Avalonia.Fonts.Inter;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.EntityFrameworkCore;
+using OBLIFY.App.ViewModels;
+using OBLIFY.Infrastructure.Database;
+using Serilog;
+
+namespace OBLIFY.App;
+
+internal static class Program
+{
+    private static IHost? _host;
+    public static IServiceProvider Services => _host?.Services ?? throw new InvalidOperationException("Host is not initialized.");
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        var dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OBLIFY");
+        Directory.CreateDirectory(Path.Combine(dataDirectory, "Logs"));
+        _host = Host.CreateDefaultBuilder(args)
+            .UseSerilog((_, configuration) => configuration.MinimumLevel.Information()
+                .WriteTo.File(Path.Combine(dataDirectory, "Logs", "oblify-.log"), rollingInterval: RollingInterval.Day))
+            .ConfigureServices(services =>
+            {
+                services.AddDbContext<OblifyDbContext>(options =>
+                    options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
+                services.AddSingleton<MainWindowViewModel>();
+            }).Build();
+        _host.Start();
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    public static void Shutdown()
+    {
+        if (_host is null) return;
+        _host.StopAsync().GetAwaiter().GetResult();
+        _host.Dispose();
+        Log.CloseAndFlush();
+    }
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UsePlatformDetect().WithInterFont().LogToTrace();
+}
