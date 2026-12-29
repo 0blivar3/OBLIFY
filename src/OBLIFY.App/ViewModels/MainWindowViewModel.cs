@@ -60,7 +60,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             var result = await _libraryService.ScanFolderAsync(FolderPath, progress);
             await LoadLibraryAsync();
-            LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated";
+            LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated · {result.Failed} skipped";
             ScanProgressText = string.Empty;
         }
         catch (Exception exception)
