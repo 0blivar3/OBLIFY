@@ -52,7 +52,7 @@ dotnet test OBLIFY.slnx --configuration Release --no-build
 dotnet run --project src/OBLIFY.App/OBLIFY.App.csproj
 ```
 
-For Windows development and Windows-targeted publishing, the app references the native `VideoLAN.LibVLC.Windows` runtime. When cross-publishing from another OS, specify a Windows Runtime Identifier such as `win-x64` so the native runtime is included.
+For Windows development and Windows-targeted publishing, the app references the native `VideoLAN.LibVLC.Windows` runtime. When cross-publishing from another OS, specify a Windows Runtime Identifier such as `win-x64` so the native runtime is included. The native package is large (about 138 MB on NuGet), so a future installer may offer the VLC runtime as a separate optional component.
 
 ## Data and privacy
 
