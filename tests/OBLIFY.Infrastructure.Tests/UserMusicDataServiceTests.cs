@@ -240,7 +240,7 @@ public sealed class UserMusicDataServiceTests
         Assert.Equal(180_000, history[0].ListenedMilliseconds);
 
         var queueIds = new[] { track.Id, Guid.NewGuid() };
-        await service.SavePlayerStateAsync(queueIds, track.Id, 1, TimeSpan.FromSeconds(32), 75, true, 2);
+        await service.SavePlayerStateAsync(queueIds, track.Id, 1, TimeSpan.FromSeconds(32), 75, true, 2, audioOutputDeviceId: "test-audio-device");
         var state = await service.GetPlayerStateAsync();
         Assert.Equal(queueIds, UserMusicDataService.DeserializeQueueIds(state.QueueTrackIdsJson));
         Assert.Equal(track.Id, state.CurrentTrackId);
@@ -249,6 +249,7 @@ public sealed class UserMusicDataServiceTests
         Assert.Equal(75, state.VolumePercent);
         Assert.True(state.ShuffleEnabled);
         Assert.Equal(2, state.RepeatMode);
+        Assert.Equal("test-audio-device", state.AudioOutputDeviceId);
         Assert.Empty(UserMusicDataService.DeserializeQueueIds("{invalid"));
     }
 
