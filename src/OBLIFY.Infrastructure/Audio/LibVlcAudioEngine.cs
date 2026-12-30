@@ -43,9 +43,12 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         ArgumentNullException.ThrowIfNull(preferences);
         _useWasapiExclusive = OperatingSystem.IsWindows() && preferences.UseWasapiExclusive;
         LibVLCSharp.Shared.Core.Initialize();
+        // Keep LibVLC's audio processing chain disabled. In WASAPI Exclusive mode,
+        // the Windows shared mixer is also bypassed; the output device must support
+        // the source format for true bit-perfect playback.
         _libVlc = _useWasapiExclusive
-            ? new LibVLC("--no-video", "--quiet", "--aout=wasapi", "--wasapi-exclusive")
-            : new LibVLC("--no-video", "--quiet");
+            ? new LibVLC("--no-video", "--quiet", "--no-audio-filter", "--aout=wasapi", "--wasapi-exclusive")
+            : new LibVLC("--no-video", "--quiet", "--no-audio-filter");
         _mediaPlayer = new MediaPlayer(_libVlc);
         if (_useWasapiExclusive)
             _mediaPlayer.Volume = 100;
