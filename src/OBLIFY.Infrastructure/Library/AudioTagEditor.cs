@@ -143,6 +143,52 @@ public sealed class AudioTagEditor
         }
     }
 
+    public async Task<IReadOnlyList<string>> ApplyCsvBatchAsync(
+        IEnumerable<AudioTagCsvRow> rows,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var edits = rows.ToArray();
+        var paths = edits.Select(row => Path.GetFullPath(row.FilePath)).ToArray();
+        if (paths.Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).Count() != paths.Length)
+            throw new InvalidOperationException("CSV contains the same file path more than once.");
+
+        var backups = new List<(string Path, string BackupPath)>();
+        try
+        {
+            foreach (var row in edits)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = Path.GetFullPath(row.FilePath);
+                var backupPath = await ApplyAsync(path, row.Changes, cancellationToken).ConfigureAwait(false);
+                backups.Add((path, backupPath));
+            }
+            return backups.Select(item => item.BackupPath).ToArray();
+        }
+        catch (Exception batchException)
+        {
+            Exception? rollbackException = null;
+            foreach (var item in backups.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    await using var backup = new FileStream(item.BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    await using var destination = new FileStream(item.Path, FileMode.Create, FileAccess.Write, FileShare.None);
+                    await backup.CopyToAsync(destination, CancellationToken.None).ConfigureAwait(false);
+                    await destination.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    rollbackException ??= exception;
+                }
+            }
+
+            if (rollbackException is not null)
+                throw new IOException("CSV tag editing failed and at least one file could not be restored.", new AggregateException(batchException, rollbackException));
+            throw;
+        }
+    }
+
     public async Task<string> ApplyAsync(
         string filePath,
         AudioTagChanges changes,
