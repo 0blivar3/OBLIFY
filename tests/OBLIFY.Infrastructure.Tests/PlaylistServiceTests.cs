@@ -112,9 +112,9 @@ public sealed class PlaylistServiceTests
             var migrationsAssembly = db.GetService<IMigrationsAssembly>();
             var latestMigrationInfo = migrationsAssembly.Migrations.Last();
             var latestMigration = migrationsAssembly.CreateMigration(latestMigrationInfo.Value, db.Database.ProviderName!);
-            var initializedTargetModel = db.GetService<IModelRuntimeInitializer>().Initialize(latestMigration.TargetModel);
+            var designTimeModel = db.GetService<IDesignTimeModel>().Model;
             var differ = db.GetService<IMigrationsModelDiffer>();
-            var differences = differ.GetDifferences(initializedTargetModel.GetRelationalModel(), db.Model.GetRelationalModel());
+            var differences = differ.GetDifferences(latestMigration.TargetModel.GetRelationalModel(), designTimeModel.GetRelationalModel());
             Assert.True(differences.Count == 0,
                 "Latest migration model differs from runtime model: " +
                 string.Join(", ", differences.Select(operation => operation.GetType().Name)));
