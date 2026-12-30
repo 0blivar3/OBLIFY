@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -11,7 +12,7 @@ public sealed record AvailableUpdate(Version Version, string FileName, Uri Downl
 public sealed class UpdateService(HttpClient httpClient)
 {
     private static readonly Uri ManifestUri = new("https://github.com/0blivar3/OBLIFY/releases/latest/download/latest.json");
-    private const long MaximumInstallerSize = 1024L * 1024 * 1024;
+    private const long MaximumPackageSize = 1024L * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     public async Task<AvailableUpdate?> CheckForUpdateAsync(
@@ -44,34 +45,34 @@ public sealed class UpdateService(HttpClient httpClient)
         if (latestVersion <= currentVersion)
             return null;
 
-        var installer = manifest.Assets?.SingleOrDefault(asset =>
-            string.Equals(asset.Kind, "installer", StringComparison.Ordinal));
-        if (installer is null)
-            throw new InvalidDataException("The update manifest does not contain a Windows installer.");
+        var package = manifest.Assets?.SingleOrDefault(asset =>
+            string.Equals(asset.Kind, "portable", StringComparison.Ordinal));
+        if (package is null)
+            throw new InvalidDataException("The update manifest does not contain a portable Windows package.");
 
-        if (string.IsNullOrWhiteSpace(installer.File) ||
-            !string.Equals(Path.GetFileName(installer.File), installer.File, StringComparison.Ordinal) ||
-            !installer.File.EndsWith("-win-x64-setup.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("The installer filename in the update manifest is invalid.");
+        if (string.IsNullOrWhiteSpace(package.File) ||
+            !string.Equals(Path.GetFileName(package.File), package.File, StringComparison.Ordinal) ||
+            !package.File.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The update package filename in the manifest is invalid.");
 
-        if (!Uri.TryCreate(installer.Url, UriKind.Absolute, out var downloadUri) ||
+        if (!Uri.TryCreate(package.Url, UriKind.Absolute, out var downloadUri) ||
             downloadUri.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(downloadUri.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
             !downloadUri.AbsolutePath.StartsWith(
                 "/0blivar3/OBLIFY/releases/download/", StringComparison.Ordinal))
-            throw new InvalidDataException("The installer URL is not an approved OBLIFY GitHub release URL.");
+            throw new InvalidDataException("The update package URL is not an approved OBLIFY GitHub release URL.");
 
-        if (installer.Size is <= 0 or > MaximumInstallerSize)
-            throw new InvalidDataException("The installer size is outside the permitted range.");
+        if (package.Size is <= 0 or > MaximumPackageSize)
+            throw new InvalidDataException("The update package size is outside the permitted range.");
 
-        if (installer.Sha256 is null || installer.Sha256.Length != 64 ||
-            !installer.Sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("The installer SHA-256 checksum is invalid.");
+        if (package.Sha256 is null || package.Sha256.Length != 64 ||
+            !package.Sha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("The update package SHA-256 checksum is invalid.");
 
-        return new AvailableUpdate(latestVersion, installer.File, downloadUri, installer.Size, installer.Sha256);
+        return new AvailableUpdate(latestVersion, package.File, downloadUri, package.Size, package.Sha256);
     }
 
-    public async Task<string> DownloadInstallerAsync(
+    public async Task<string> DownloadUpdatePackageAsync(
         AvailableUpdate update,
         string updateDirectory,
         IProgress<double>? progress = null,
@@ -91,7 +92,7 @@ public sealed class UpdateService(HttpClient httpClient)
 
             if (response.Content.Headers.ContentLength is long contentLength &&
                 contentLength != update.Size)
-                throw new InvalidDataException("The downloaded installer size does not match the release manifest.");
+                throw new InvalidDataException("The downloaded update package size does not match the release manifest.");
 
             await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
             await using (var output = new FileStream(
@@ -104,15 +105,15 @@ public sealed class UpdateService(HttpClient httpClient)
                 while ((bytesRead = await input.ReadAsync(buffer, cancellationToken)) > 0)
                 {
                     totalBytes += bytesRead;
-                    if (totalBytes > update.Size || totalBytes > MaximumInstallerSize)
-                        throw new InvalidDataException("The installer download exceeded its declared size.");
+                    if (totalBytes > update.Size || totalBytes > MaximumPackageSize)
+                        throw new InvalidDataException("The update package download exceeded its declared size.");
 
                     await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
                     progress?.Report((double)totalBytes / update.Size);
                 }
 
                 if (totalBytes != update.Size)
-                    throw new InvalidDataException("The installer download is incomplete.");
+                    throw new InvalidDataException("The update package download is incomplete.");
                 await output.FlushAsync(cancellationToken);
             }
 
@@ -126,7 +127,7 @@ public sealed class UpdateService(HttpClient httpClient)
 
             var expectedHash = Convert.FromHexString(update.Sha256);
             if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
-                throw new InvalidDataException("The installer SHA-256 checksum does not match the release manifest.");
+                throw new InvalidDataException("The update package SHA-256 checksum does not match the release manifest.");
 
             File.Move(temporaryPath, destinationPath, overwrite: true);
             return destinationPath;
@@ -139,18 +140,120 @@ public sealed class UpdateService(HttpClient httpClient)
         }
     }
 
-    public static Process StartInstaller(string installerPath)
+    public static Process StartInPlaceUpdate(
+        string packagePath,
+        string updateDirectory,
+        string installDirectory,
+        string executablePath,
+        int processId)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("OBLIFY's in-app installer is currently available on Windows x64 only.");
+            throw new PlatformNotSupportedException("OBLIFY's in-place updater is currently available on Windows x64 only.");
 
-        var fullPath = Path.GetFullPath(installerPath);
-        if (!File.Exists(fullPath) || !fullPath.EndsWith("-win-x64-setup.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The verified OBLIFY installer could not be found.");
+        var package = Path.GetFullPath(packagePath);
+        var updates = Path.GetFullPath(updateDirectory);
+        var install = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDirectory));
+        var executable = Path.GetFullPath(executablePath);
+        if (!File.Exists(package) || !package.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The verified OBLIFY update package could not be found.");
+        if (!File.Exists(executable) || !string.Equals(
+                Path.GetDirectoryName(executable), install, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The OBLIFY installation directory could not be validated.");
+        if (processId <= 0 || processId == Environment.ProcessId)
+            throw new ArgumentOutOfRangeException(nameof(processId));
 
-        return Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true })
-            ?? throw new InvalidOperationException("Windows could not start the OBLIFY installer.");
+        Directory.CreateDirectory(updates);
+        var scriptPath = Path.Combine(updates, "apply-update.ps1");
+        File.WriteAllText(scriptPath, InPlaceUpdateScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var startInfo = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-ExecutionPolicy");
+        startInfo.ArgumentList.Add("Bypass");
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(scriptPath);
+        startInfo.ArgumentList.Add("-WaitForPid");
+        startInfo.ArgumentList.Add(processId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        startInfo.ArgumentList.Add("-PackagePath");
+        startInfo.ArgumentList.Add(package);
+        startInfo.ArgumentList.Add("-UpdateDirectory");
+        startInfo.ArgumentList.Add(updates);
+        startInfo.ArgumentList.Add("-InstallDirectory");
+        startInfo.ArgumentList.Add(install);
+        startInfo.ArgumentList.Add("-ExecutablePath");
+        startInfo.ArgumentList.Add(executable);
+
+        return Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Windows could not start the OBLIFY update helper.");
     }
+
+    private const string InPlaceUpdateScript = """
+param(
+    [Parameter(Mandatory = $true)][int]$WaitForPid,
+    [Parameter(Mandatory = $true)][string]$PackagePath,
+    [Parameter(Mandatory = $true)][string]$UpdateDirectory,
+    [Parameter(Mandatory = $true)][string]$InstallDirectory,
+    [Parameter(Mandatory = $true)][string]$ExecutablePath
+)
+$ErrorActionPreference = 'Stop'
+$stage = Join-Path $UpdateDirectory ('stage-' + [guid]::NewGuid().ToString('N'))
+$backup = Join-Path $UpdateDirectory ('backup-' + [guid]::NewGuid().ToString('N'))
+$log = Join-Path $UpdateDirectory 'last-update.log'
+$backupReady = $false
+try {
+    while (Get-Process -Id $WaitForPid -ErrorAction SilentlyContinue) {
+        Start-Sleep -Milliseconds 400
+    }
+
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    Expand-Archive -LiteralPath $PackagePath -DestinationPath $stage -Force
+    if (-not (Test-Path -LiteralPath (Join-Path $stage 'OBLIFY.exe'))) {
+        throw 'The update archive does not contain OBLIFY.exe at its root.'
+    }
+
+    New-Item -ItemType Directory -Path $backup -Force | Out-Null
+    Copy-Item -Path (Join-Path $InstallDirectory '*') -Destination $backup -Recurse -Force
+    $backupReady = $true
+
+    try {
+        Copy-Item -Path (Join-Path $stage '*') -Destination $InstallDirectory -Recurse -Force
+    }
+    catch {
+        Copy-Item -Path (Join-Path $backup '*') -Destination $InstallDirectory -Recurse -Force
+        throw
+    }
+
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+    Start-Process -FilePath $ExecutablePath -WorkingDirectory $InstallDirectory
+    Add-Content -LiteralPath $log -Value ('Updated successfully: ' + (Get-Date -Format o))
+}
+catch {
+    if ($backupReady -and (Test-Path -LiteralPath $backup)) {
+        Copy-Item -Path (Join-Path $backup '*') -Destination $InstallDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Add-Content -LiteralPath $log -Value ('Update failed: ' + $_.Exception.Message)
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('OBLIFY could not finish updating. Your previous files were restored when possible.' + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + 'Log: ' + $log),
+            'OBLIFY Update',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    }
+    catch { }
+}
+finally {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+""";
 
     private sealed class UpdateManifest
     {
