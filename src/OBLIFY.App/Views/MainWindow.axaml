@@ -20,6 +20,7 @@
           <Button Content="◷   Listening History" Command="{Binding NavigateCommand}" CommandParameter="Listening History"/>
           <Button Content="▦   Music Calendar" Command="{Binding NavigateCommand}" CommandParameter="Music Calendar"/>
           <Button Content="⌁   Audio Inspector" Command="{Binding NavigateCommand}" CommandParameter="Audio Inspector"/>
+          <Button Content="⌕   Library Tools" Command="{Binding NavigateCommand}" CommandParameter="Library Tools"/>
           <Separator Margin="0,12"/>
           <Button Content="◌   Statistics" Command="{Binding NavigateCommand}" CommandParameter="Statistics"/>
           <Button Content="✦   OBLIFY Wrapped" Command="{Binding NavigateCommand}" CommandParameter="OBLIFY Wrapped"/>
@@ -326,6 +327,43 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+    </Grid>
+
+<Grid Grid.Row="0" Grid.Column="1" Margin="28" IsVisible="{Binding IsLibraryToolsSection}">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Audio Library Tools" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="Find exact duplicates, unavailable files and incomplete metadata. Nothing is deleted or modified by an audit."
+                     Foreground="#A7A7A7" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="16" Margin="0,18,0,12">
+          <StackPanel Spacing="10">
+            <Button Content="Run full library audit" Command="{Binding RunLibraryAuditCommand}"
+                    IsEnabled="{Binding !IsAuditingLibrary}" HorizontalAlignment="Left" Padding="16,9"/>
+            <TextBlock Text="{Binding LibraryAuditStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+            <TextBlock Text="Exact duplicate detection calculates SHA-256 hashes of complete files and may take time on large libraries. Missing or unreadable files are reported separately."
+                       FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="2" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Text="AUDIT FINDINGS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
+            <ListBox Grid.Row="1" ItemsSource="{Binding LibraryAuditIssues}" Background="Transparent" BorderThickness="0">
+              <ListBox.ItemTemplate><DataTemplate>
+                <Border Background="#292929" CornerRadius="7" Padding="10" Margin="0,3">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <TextBlock Text="{Binding Kind}" FontWeight="SemiBold" Foreground="{DynamicResource OblifyAccent}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Description}" Margin="10,0,0,0" TextWrapping="Wrap"/>
+                    </Grid>
+                    <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
     </Grid>
 
 <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,*,*" Margin="28" IsVisible="{Binding IsStatisticsSection}">
