@@ -6,7 +6,7 @@ using OBLIFY.Infrastructure.Library;
 
 namespace OBLIFY.App.Services;
 
-public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Relinked, int Failed, int Removed, bool IsComplete);
+public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Moved, int Relinked, int Failed, int Removed, bool IsComplete);
 
 /// <summary>Persists scanned tracks and registered library source folders.</summary>
 public sealed class LibraryService(
@@ -128,6 +128,11 @@ public sealed class LibraryService(
             .ToDictionary(group => group.Key, group => group.First(), PathComparer);
         var added = 0;
         var updated = 0;
+        var moved = 0;
+        var discoveredPaths = new HashSet<string>(scanResult.DiscoveredPaths, PathComparer);
+        var movedMatches = scanResult.IsComplete
+            ? FindUnambiguousMovedTracks(existing, scannedTracks, existingByPath, discoveredPaths, normalizedPath)
+            : new Dictionary<string, Track>(PathComparer);
 
         foreach (var scanned in scannedTracks)
         {
@@ -136,6 +141,15 @@ public sealed class LibraryService(
             {
                 db.Entry(current).CurrentValues.SetValues(
                     scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
+                updated++;
+            }
+            else if (movedMatches.TryGetValue(scanned.FilePath, out current))
+            {
+                existingByPath.Remove(current.FilePath);
+                db.Entry(current).CurrentValues.SetValues(
+                    scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
+                existingByPath[scanned.FilePath] = current;
+                moved++;
                 updated++;
             }
             else
@@ -160,7 +174,7 @@ public sealed class LibraryService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsPathInsideFolder(current.FilePath, normalizedPath) ||
-                    scanResult.DiscoveredPaths.Contains(current.FilePath) ||
+                    discoveredPaths.Contains(current.FilePath) ||
                     otherRoots.Any(root => IsPathInsideFolder(current.FilePath, root)))
                     continue;
 
@@ -174,10 +188,62 @@ public sealed class LibraryService(
         await db.SaveChangesAsync(cancellationToken);
         var relinked = await RelinkUnambiguousReferencesAsync(db, scannedTracks, cancellationToken);
         logger.LogInformation(
-            "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Relinked} saved references restored, {Failed} skipped.",
-            normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, relinked, scanResult.Failed);
+            "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Moved} moved files matched, {Relinked} saved references restored, {Failed} skipped.",
+            normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, moved, relinked, scanResult.Failed);
 
-        return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, relinked, scanResult.Failed, removed, scanResult.IsComplete);
+        return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, moved, relinked, scanResult.Failed, removed, scanResult.IsComplete);
+    }
+
+    private readonly record struct TrackFingerprint(string Title, string Artist, string Album, long FileSizeBytes, long DurationSeconds);
+
+    private static Dictionary<string, Track> FindUnambiguousMovedTracks(
+        IReadOnlyCollection<Track> existing,
+        IReadOnlyCollection<Track> scanned,
+        IReadOnlyDictionary<string, Track> existingByPath,
+        HashSet<string> discoveredPaths,
+        string rootPath)
+    {
+        static TrackFingerprint? Fingerprint(Track track)
+        {
+            var durationSeconds = (long)Math.Round(track.Duration.TotalSeconds, MidpointRounding.AwayFromZero);
+            if (track.FileSizeBytes <= 0 || durationSeconds <= 0)
+                return null;
+
+            return new TrackFingerprint(
+                track.Title.Trim().ToUpperInvariant(),
+                track.Artist.Trim().ToUpperInvariant(),
+                track.Album.Trim().ToUpperInvariant(),
+                track.FileSizeBytes,
+                durationSeconds);
+        }
+
+        var oldGroups = existing
+            .Where(track => IsPathInsideFolder(track.FilePath, rootPath) &&
+                !discoveredPaths.Contains(track.FilePath))
+            .Select(track => (Track: track, Fingerprint: Fingerprint(track)))
+            .Where(item => item.Fingerprint.HasValue)
+            .GroupBy(item => item.Fingerprint!.Value)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.Track).ToArray());
+
+        var newGroups = scanned
+            .Where(track => !existingByPath.ContainsKey(track.FilePath))
+            .Select(track => (Track: track, Fingerprint: Fingerprint(track)))
+            .Where(item => item.Fingerprint.HasValue)
+            .GroupBy(item => item.Fingerprint!.Value)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.Track).ToArray());
+
+        var matches = new Dictionary<string, Track>(PathComparer);
+        foreach (var (fingerprint, oldTracks) in oldGroups)
+        {
+            if (oldTracks.Length != 1 ||
+                !newGroups.TryGetValue(fingerprint, out var newTracks) ||
+                newTracks.Length != 1)
+                continue;
+
+            matches[newTracks[0].FilePath] = oldTracks[0];
+        }
+
+        return matches;
     }
 
     private static async Task<int> RelinkUnambiguousReferencesAsync(
