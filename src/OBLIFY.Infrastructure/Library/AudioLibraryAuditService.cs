@@ -159,7 +159,18 @@ public sealed class AudioLibraryAuditService
             }
         }
 
-        await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // An unavailable cache must never prevent the audit itself from completing.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Hashes are still valid for this run; only persistence of the optional cache failed.
+        }
         progress?.Report((total, total, string.Empty));
         return new LibraryAuditResult(issues, checkedFiles, unavailable,
             duplicateFileGroups.Length, duplicateFileGroups, cachedHashes);
@@ -227,6 +238,10 @@ public sealed class AudioLibraryAuditService
                 catch (IOException)
                 {
                     // Rebuild the cache if it cannot be read.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // The cache is optional; hash source files directly when it is inaccessible.
                 }
             }
 
