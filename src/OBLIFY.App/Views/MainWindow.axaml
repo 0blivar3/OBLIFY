@@ -165,19 +165,23 @@
         <TextBlock Text="{Binding CurrentTrack.Title, FallbackValue='Nothing playing'}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='Choose a track from your library'}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
         <Separator Margin="0,12"/>
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
           <TextBlock Text="PLAYBACK QUEUE" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Clear" Command="{Binding ClearQueueCommand}" Padding="8,3"/>
+          <Button Grid.Column="1" Content="{Binding IsShuffleEnabled, StringFormat=Shuffle: {0}}" Command="{Binding ToggleShuffleCommand}" Padding="8,3"/>
+          <Button Grid.Column="2" Content="{Binding RepeatMode, StringFormat=Repeat: {0}}" Command="{Binding CycleRepeatModeCommand}" Padding="8,3" Margin="4,0,0,0"/>
+          <Button Grid.Column="3" Content="Clear" Command="{Binding ClearQueueCommand}" Padding="8,3" Margin="4,0,0,0"/>
         </Grid>
         <ScrollViewer MaxHeight="300">
           <ItemsControl ItemsSource="{Binding QueueTracks}">
             <ItemsControl.ItemTemplate><DataTemplate>
-              <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,3">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="×" Padding="5,2" Command="{Binding $parent[Window].DataContext.RemoveQueueTrackCommand}" CommandParameter="{Binding}"/>
+                <Button Grid.Column="1" Content="↑" Padding="5,2" Command="{Binding $parent[Window].DataContext.MoveQueueTrackUpCommand}" CommandParameter="{Binding}"/>
+                  <Button Grid.Column="2" Content="↓" Padding="5,2" Command="{Binding $parent[Window].DataContext.MoveQueueTrackDownCommand}" CommandParameter="{Binding}"/>
+                  <Button Grid.Column="3" Content="×" Padding="5,2" Command="{Binding $parent[Window].DataContext.RemoveQueueTrackCommand}" CommandParameter="{Binding}"/>
               </Grid>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
