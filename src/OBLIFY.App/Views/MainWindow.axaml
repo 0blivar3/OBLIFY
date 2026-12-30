@@ -185,8 +185,8 @@
                 </Grid>
               </Border>
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                <TextBlock Text="{Binding Track.Title, FallbackValue='Unavailable track'}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding Track.Artist}" FontSize="12" Foreground="#A7A7A7"/>
+                <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding DisplayArtist}" FontSize="12" Foreground="#A7A7A7"/>
               </StackPanel>
               <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Text="{Binding PlayedAtUtc, StringFormat={}{0:yyyy-MM-dd HH:mm}}" FontSize="11"/>
