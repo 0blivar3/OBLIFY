@@ -38,3 +38,23 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=0.0.0-ci" "installer/OBLIFY.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package portable Windows build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $portable = "artifacts/OBLIFY-0.0.0-ci-win-x64.zip"
+          if (-not (Test-Path "artifacts/OBLIFY-win-x64/OBLIFY.exe")) { throw "Published OBLIFY.exe is missing." }
+          Compress-Archive -Path "artifacts/OBLIFY-win-x64/*" -DestinationPath $portable
+          if (-not (Test-Path $portable)) { throw "Portable ZIP was not created." }
+          if (-not (Test-Path "artifacts/OBLIFY-0.0.0-ci-win-x64-setup.exe")) { throw "Windows installer is missing." }
+      - name: Upload Windows downloads
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBLIFY-windows-x64
+          path: |
+            artifacts/OBLIFY-0.0.0-ci-win-x64.zip
+            artifacts/OBLIFY-0.0.0-ci-win-x64-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
