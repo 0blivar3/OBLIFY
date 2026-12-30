@@ -304,19 +304,19 @@ public sealed class UserMusicDataServiceTests
             db.Database.EnsureCreated();
             db.Database.ExecuteSqlRaw("""
                 CREATE VIRTUAL TABLE "ListeningHistoryFts" USING fts5(
-                    "TrackTitle", "TrackArtist", "TrackAlbum",
+                    "HistoryId" UNINDEXED, "TrackTitle", "TrackArtist", "TrackAlbum",
                     tokenize = 'unicode61 remove_diacritics 2'
                 );
                 CREATE TRIGGER "TR_ListeningHistory_Fts_Insert"
                 AFTER INSERT ON "ListeningHistory"
                 BEGIN
-                    INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
-                    VALUES (new."Id", new."TrackTitle", new."TrackArtist", new."TrackAlbum");
+                    INSERT INTO "ListeningHistoryFts"("HistoryId", "TrackTitle", "TrackArtist", "TrackAlbum")
+                    VALUES (CAST(new."Id" AS TEXT), new."TrackTitle", new."TrackArtist", new."TrackAlbum");
                 END;
                 CREATE TRIGGER "TR_ListeningHistory_Fts_Delete"
                 AFTER DELETE ON "ListeningHistory"
                 BEGIN
-                    DELETE FROM "ListeningHistoryFts" WHERE rowid = old."Id";
+                    DELETE FROM "ListeningHistoryFts" WHERE "HistoryId" = CAST(old."Id" AS TEXT);
                 END;
                 CREATE TRIGGER "TR_ListeningHistory_Fts_Update"
                 AFTER UPDATE OF "TrackTitle", "TrackArtist", "TrackAlbum" ON "ListeningHistory"
