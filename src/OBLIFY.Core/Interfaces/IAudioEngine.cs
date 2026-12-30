@@ -7,6 +7,7 @@ public interface IAudioEngine : IAsyncDisposable
     event Action<TimeSpan>? DurationChanged;
     event Action<string>? PlaybackError;
     event EventHandler? EndReached;
+    event Action<string>? AudioOutputRecovered;
     string? SelectedAudioOutputDeviceId { get; }
     IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices();
     Task<bool> SetAudioOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default);
