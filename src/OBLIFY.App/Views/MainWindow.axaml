@@ -288,7 +288,7 @@
             <Button Grid.Column="1" Content="Yearly" Command="{Binding ShowYearlyWrappedCommand}"/>
             <TextBlock Grid.Column="2" Text="{Binding WrappedTitle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
             <Button Grid.Column="3" Content="←" Command="{Binding PreviousWrappedPeriodCommand}" ToolTip.Tip="Previous period"/>
-            <Button Grid.Column="4" Content="→" Command="{Binding NextWrappedPeriodCommand}" IsEnabled="{Binding WrappedPeriodOffset}" ToolTip.Tip="Next period"/>
+            <Button Grid.Column="4" Content="→" Command="{Binding NextWrappedPeriodCommand}" IsEnabled="{Binding CanGoToNextWrappedPeriod}" ToolTip.Tip="Next period"/>
           </Grid>
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="22">
