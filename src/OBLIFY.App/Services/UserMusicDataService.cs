@@ -484,7 +484,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
 
     public async Task SavePlayerStateAsync(IEnumerable<Guid> queueTrackIds, Guid? currentTrackId, int currentQueueIndex,
         TimeSpan position, double volumePercent, bool shuffleEnabled, int repeatMode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? audioOutputDeviceId = null)
     {
         ArgumentNullException.ThrowIfNull(queueTrackIds);
         if (position < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(position));
@@ -507,6 +507,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             VolumePercent = Math.Clamp(volumePercent, 0, 100),
             ShuffleEnabled = shuffleEnabled,
             RepeatMode = Math.Clamp(repeatMode, 0, 2),
+            AudioOutputDeviceId = string.IsNullOrWhiteSpace(audioOutputDeviceId) ? null : audioOutputDeviceId.Trim(),
             UpdatedAtUtc = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync(cancellationToken);
