@@ -70,13 +70,14 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
             ?? throw new KeyNotFoundException("Playlist was not found.");
 
         var existingIds = playlist.Entries.Select(entry => entry.TrackId).ToHashSet();
-        var validIds = await db.Tracks.AsNoTracking()
+        var validIds = (await db.Tracks.AsNoTracking()
             .Where(track => requestedIds.Contains(track.Id))
             .Select(track => track.Id)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken)).ToHashSet();
         var nextPosition = playlist.Entries.Count == 0 ? 0 : playlist.Entries.Max(entry => entry.Position) + 1;
         var added = 0;
-        foreach (var trackId in validIds)
+        // Preserve the caller-provided order; SQL IN queries do not guarantee result ordering.
+        foreach (var trackId in requestedIds.Where(validIds.Contains))
         {
             if (!existingIds.Add(trackId)) continue;
             db.PlaylistTracks.Add(new PlaylistTrack
