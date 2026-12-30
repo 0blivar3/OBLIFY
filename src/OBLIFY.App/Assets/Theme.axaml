@@ -14,6 +14,8 @@
   <SolidColorBrush x:Key="SurfaceBorder" Color="{DynamicResource SurfaceBorderColor}"/>
 
   <Style Selector="Button">
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="MinHeight" Value="34"/>
     <Setter Property="Background" Value="#292333"/>
     <Setter Property="Foreground" Value="#F4EFFB"/>
     <Setter Property="BorderBrush" Value="#393143"/>
@@ -28,6 +30,8 @@
     <Setter Property="Background" Value="#3A2E4B"/>
   </Style>
   <Style Selector="TextBox">
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="MinHeight" Value="36"/>
     <Setter Property="Background" Value="#17131D"/>
     <Setter Property="Foreground" Value="#F4EFFB"/>
     <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
@@ -35,6 +39,8 @@
     <Setter Property="Padding" Value="10,7"/>
   </Style>
   <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="MinHeight" Value="36"/>
     <Setter Property="Background" Value="#17131D"/>
     <Setter Property="Foreground" Value="#F4EFFB"/>
     <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
@@ -43,6 +49,8 @@
     <Setter Property="Foreground" Value="#F4EFFB"/>
   </Style>
   <Style Selector="Button.nav-item">
+    <Setter Property="CornerRadius" Value="9"/>
+    <Setter Property="MinHeight" Value="40"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -58,6 +66,13 @@
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="Padding" Value="8,5"/>
+    <Setter Property="CornerRadius" Value="7"/>
+  </Style>
+  <Style Selector="Slider">
+    <Setter Property="MinHeight" Value="22"/>
   </Style>
   <Style Selector="ListBoxItem:pointerover">
     <Setter Property="Background" Value="#2B2435"/>
