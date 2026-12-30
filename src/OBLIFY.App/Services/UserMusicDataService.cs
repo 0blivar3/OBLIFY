@@ -160,8 +160,11 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             .Take(topLimit)
             .ToList();
 
-        var albumGroups = validEntries.GroupBy(entry =>
-            $"{Normalize(entry.Track!.Artist)}\\u001f{Normalize(entry.Track.Album)}", StringComparer.OrdinalIgnoreCase);
+        var albumGroups = validEntries.GroupBy(entry => new
+        {
+            Artist = Normalize(entry.Track!.Artist).ToUpperInvariant(),
+            Album = Normalize(entry.Track.Album).ToUpperInvariant()
+        });
         var topAlbums = albumGroups
             .Select(group =>
             {
