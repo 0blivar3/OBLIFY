@@ -40,6 +40,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         var playlistTrack = modelBuilder.Entity<PlaylistTrack>();
         playlistTrack.HasKey(x => new { x.PlaylistId, x.TrackId });
         playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
+        playlistTrack.HasIndex(x => x.TrackId);
         playlistTrack.Ignore(x => x.Track);
 
         var history = modelBuilder.Entity<ListeningHistoryEntry>();
