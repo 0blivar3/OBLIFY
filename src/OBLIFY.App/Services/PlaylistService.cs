@@ -136,7 +136,8 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
         entries.RemoveAt(oldPosition);
         entries.Insert(newPosition, moved);
 
-        // Move to temporary negative positions first to avoid unique-index collisions.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Temporary negative positions avoid collisions in the unique ordering index.
         for (var index = 0; index < entries.Count; index++)
             entries[index].Position = -index - 1;
         await db.SaveChangesAsync(cancellationToken);
@@ -145,6 +146,7 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
 
         await TouchPlaylistAsync(db, playlistId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static async Task TouchPlaylistAsync(OblifyDbContext db, Guid playlistId, CancellationToken cancellationToken)
