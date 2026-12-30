@@ -122,18 +122,42 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         }
     }
 
-    public void Enqueue(Track track)
+    public async Task EnqueueAsync(Track track, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        Queue.Enqueue(track);
-        QueueChanged?.Invoke();
+        ArgumentNullException.ThrowIfNull(track);
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            var shouldStart = Queue.Current is null;
+            Queue.Enqueue(track);
+            if (shouldStart)
+            {
+                Interlocked.Increment(ref _playbackGeneration);
+                await StartCurrentAsync(cancellationToken);
+            }
+            QueueChanged?.Invoke();
+        }
+        finally { _transitionGate.Release(); }
     }
 
-    public void EnqueueRange(IEnumerable<Track> tracks)
+    public async Task EnqueueRangeAsync(IEnumerable<Track> tracks, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        Queue.EnqueueRange(tracks);
-        QueueChanged?.Invoke();
+        ArgumentNullException.ThrowIfNull(tracks);
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            var shouldStart = Queue.Current is null;
+            Queue.EnqueueRange(tracks);
+            if (shouldStart && Queue.Current is not null)
+            {
+                Interlocked.Increment(ref _playbackGeneration);
+                await StartCurrentAsync(cancellationToken);
+            }
+            QueueChanged?.Invoke();
+        }
+        finally { _transitionGate.Release(); }
     }
 
     public async Task RemoveFromQueueAsync(int index, CancellationToken cancellationToken = default)
