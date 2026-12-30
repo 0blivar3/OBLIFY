@@ -20,6 +20,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     private Track? _sessionTrack;
     private DateTimeOffset _sessionStartedAtUtc;
     private TimeSpan _sessionListened;
+    private TimeSpan? _pendingRestorePosition;
     private bool _disposed;
 
     public PlaybackQueue Queue { get; }
@@ -73,6 +74,16 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 
     public async Task ResumeAsync(CancellationToken cancellationToken = default)
     {
+        if (_sessionTrack is null && Queue.Current is not null)
+        {
+            await StartCurrentAsync(cancellationToken);
+            if (_pendingRestorePosition is TimeSpan restoredPosition)
+            {
+                await _audioEngine.SeekAsync(restoredPosition, cancellationToken);
+                _pendingRestorePosition = null;
+            }
+            return;
+        }
         await _audioEngine.ResumeAsync(cancellationToken);
         if (_sessionTrack is not null) _listeningClock.Start();
     }
@@ -258,8 +269,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             Queue.RepeatMode = Enum.IsDefined(typeof(PlaybackRepeatMode), state.RepeatMode)
                 ? (PlaybackRepeatMode)state.RepeatMode : PlaybackRepeatMode.Off;
             await _audioEngine.SetVolumeAsync((float)(Math.Clamp(state.VolumePercent, 0, 100) / 100d), cancellationToken);
-            if (Queue.Current is not null)
-                await _audioEngine.SeekAsync(TimeSpan.FromMilliseconds(Math.Max(0, state.PositionMilliseconds)), cancellationToken);
+            _pendingRestorePosition = TimeSpan.FromMilliseconds(Math.Max(0, state.PositionMilliseconds));
             CurrentTrackChanged?.Invoke(Queue.Current);
             QueueChanged?.Invoke();
         }
@@ -279,7 +289,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         try
         {
             await _userMusicData.SavePlayerStateAsync(Queue.Tracks.Select(x => x.Id), Queue.Current?.Id,
-                _audioEngine.Position, _audioEngine.Volume * 100, Queue.ShuffleEnabled, (int)Queue.RepeatMode,
+                _pendingRestorePosition ?? _audioEngine.Position, _audioEngine.Volume * 100, Queue.ShuffleEnabled, (int)Queue.RepeatMode,
                 cancellationToken);
         }
         catch (Exception exception) { _logger.LogWarning(exception, "Could not persist player state."); }
