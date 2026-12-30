@@ -118,7 +118,11 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     private void OnListeningHistoryChanged() =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = LoadUserMusicDataAsync());
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _ = LoadUserMusicDataAsync();
+            _ = LoadStatisticsAsync();
+        });
 
     public Task SavePlayerStateAsync() => _playbackController.SaveStateAsync();
 
@@ -201,9 +205,9 @@ public partial class MainWindowViewModel : ObservableObject
         DateOnly? to = DateOnly.TryParseExact(HistoryToDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
             ? parsedTo : null;
         if (!string.IsNullOrWhiteSpace(HistoryFromDate) && from is null)
-            HistoryStatus = "Start date is invalid. Use your system date format.";
+            HistoryStatus = "Start date is invalid. Use YYYY-MM-DD.";
         else if (!string.IsNullOrWhiteSpace(HistoryToDate) && to is null)
-            HistoryStatus = "End date is invalid. Use your system date format.";
+            HistoryStatus = "End date is invalid. Use YYYY-MM-DD.";
         else if (from is not null && to is not null && from > to)
             HistoryStatus = "Start date must not be after end date.";
         else
