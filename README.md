@@ -21,11 +21,16 @@ Implemented:
 - Native folder picker, scan progress and cancellation.
 - CI workflow for restore, Release build and tests.
 
-Not implemented yet:
-- Persistent playlists and liked songs.
-- Full artwork presentation and library organization tools.
-- Persistent playlists, listening history and statistics.
-- Wrapped, Music DNA and Audio Inspector.
+Implemented library and listening features include persistent playlists and favorites, listening history, statistics, Music Calendar, Wrapped exports, Audio Inspector and Audio Library Tools.
+
+Audio Library Tools currently provides:
+- On-demand exact duplicate detection using SHA-256, with a persistent cache keyed by file size and last-write timestamp.
+- Missing/unreadable file reporting and metadata checks for common and extended tags.
+- Embedded artwork checks for payload size, MIME type and common image signatures.
+- Preview-first batch tag editing with byte-for-byte backups and rollback attempts.
+- Per-track CSV tag import. Blank cells leave existing values unchanged; relative paths resolve from the CSV file's directory.
+
+A CSV template is available at [docs/tag-import-template.csv](docs/tag-import-template.csv). Supported columns are `FilePath`, `Title`, `Artist`, `Album`, `AlbumArtist`, `Genre`, `Year`, `TrackNumber`, `Composer`, `DiscNumber` and `BeatsPerMinute`. Import always previews the resolved files and requested changes before applying them.
 
 The interface intentionally does not pretend that unfinished features work.
 
