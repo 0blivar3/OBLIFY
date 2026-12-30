@@ -241,7 +241,7 @@
                   <StackPanel Spacing="5">
                     <TextBlock Text="{Binding Date, StringFormat={}{0:ddd, dd}}" FontSize="11"/>
                     <TextBlock Text="{Binding PlayCount}" FontSize="20" FontWeight="Bold"/>
-                    <TextBlock Text="{Binding UniqueTracks, StringFormat={}{0} tracks}" FontSize="10" Foreground="#D0D0D0"/>
+                    <TextBlock Text="{Binding UniqueTracksLabel}" FontSize="10" Foreground="#D0D0D0"/>
                     <ProgressBar Minimum="0" Maximum="20" Value="{Binding PlayCount}" Height="5"/>
                   </StackPanel>
                 </Border>

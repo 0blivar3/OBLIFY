@@ -18,6 +18,13 @@ public sealed class AudioFileInspector
         using var file = TagLib.File.Create(fullPath);
         var properties = file.Properties;
         var tag = file.Tag;
+        var missingFields = new List<string>(3);
+        if (string.IsNullOrWhiteSpace(tag.Title)) missingFields.Add("Title");
+        if (string.IsNullOrWhiteSpace(tag.FirstPerformer)) missingFields.Add("Artist");
+        if (string.IsNullOrWhiteSpace(tag.Album)) missingFields.Add("Album");
+        var duration = properties.Duration;
+        var codec = properties.Description;
+
         return new AudioFileInspection
         {
             FileName = info.Name,
@@ -25,8 +32,18 @@ public sealed class AudioFileInspector
             Container = Path.GetExtension(fullPath).TrimStart('.').ToUpperInvariant() is { Length: > 0 } extension
                 ? extension : "Unknown",
             MimeType = file.MimeType ?? "Unknown",
-            Duration = properties.Duration.ToString(@"hh\:mm\:ss"),
+            Duration = $"{(int)duration.TotalHours:00}:{duration.Minutes:00}:{duration.Seconds:00}",
             FileSizeBytes = info.Length,
+            Codec = string.IsNullOrWhiteSpace(codec) ? "Not reported by decoder" : codec,
+            MetadataQualityStatus = missingFields.Count switch
+            {
+                0 => "Essential tags complete",
+                3 => "No essential tags",
+                _ => "Incomplete tags"
+            },
+            MetadataWarnings = missingFields.Count == 0
+                ? string.Empty
+                : $"Missing: {string.Join(", ", missingFields)}",
             BitrateKbps = properties.AudioBitrate > 0 ? properties.AudioBitrate : null,
             SampleRateHz = properties.AudioSampleRate > 0 ? properties.AudioSampleRate : null,
             BitDepth = properties.BitsPerSample > 0 ? properties.BitsPerSample : null,

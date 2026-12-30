@@ -35,7 +35,8 @@ public partial class MainWindowViewModel : ObservableObject
     public AudioOutputDeviceInfo SystemDefaultAudioOutput { get; } = new(string.Empty, "System default");
     public ObservableCollection<ListeningHistoryEntry> FilteredListeningHistory { get; } = [];
     public ObservableCollection<DailyListeningStat> DailyActivity { get; } = [];
-    public ObservableCollection<CalendarDayStat> CalendarDays { get; } = [];
+    public ObservableCollection<CalendarDayCell> CalendarDays { get; } = [];
+    public ObservableCollection<string> CalendarWeekdays { get; } = [];
     public ObservableCollection<TrackListeningStat> TopTracks { get; } = [];
     public ObservableCollection<ArtistListeningStat> TopArtists { get; } = [];
     private readonly HashSet<Guid> _favoriteTrackIds = [];
@@ -71,6 +72,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private int _wrappedPeriodOffset;
     [ObservableProperty] private bool _canGoToNextWrappedPeriod;
     private int _wrappedLoadVersion;
+    private int _calendarLoadVersion;
+    private int _inspectorSearchVersion;
     [ObservableProperty] private string _wrappedTitle = "Your listening story";
     [ObservableProperty] private string _wrappedSummary = "Your recap will appear after you listen to music.";
     [ObservableProperty] private string _wrappedStatus = string.Empty;
@@ -94,6 +97,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _calendarSummary = "No listening activity recorded yet.";
     [ObservableProperty] private string _calendarStatus = string.Empty;
     [ObservableProperty] private Track? _selectedInspectorTrack;
+    [ObservableProperty] private string _inspectorSearchText = string.Empty;
+    [ObservableProperty] private string _inspectorSearchStatus = "Search the full library by title, artist or album.";
+    [ObservableProperty] private bool _isSearchingInspectorTracks;
+    public ObservableCollection<Track> InspectorTracks { get; } = [];
     [ObservableProperty] private AudioFileInspection? _audioInspection;
     [ObservableProperty] private bool _isInspectingAudio;
     [ObservableProperty] private string _audioInspectorStatus = "Choose a track to inspect its file properties.";
@@ -181,6 +188,7 @@ public partial class MainWindowViewModel : ObservableObject
             _ = LoadUserMusicDataAsync();
             _ = LoadStatisticsAsync();
             if (IsWrappedSection) _ = LoadWrappedAsync();
+            if (IsMusicCalendarSection) _ = LoadMusicCalendarAsync();
         });
 
     public Task SavePlayerStateAsync() => _playbackController.SaveStateAsync();
@@ -253,13 +261,29 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadMusicCalendarAsync()
     {
+        var loadVersion = Interlocked.Increment(ref _calendarLoadVersion);
         try
         {
             var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(CalendarMonthOffset);
             CalendarMonthTitle = month.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
             var days = await _userMusicDataService.GetCalendarMonthAsync(month.Year, month.Month);
+            if (loadVersion != Volatile.Read(ref _calendarLoadVersion)) return;
+
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
+            var firstWeekday = culture.DateTimeFormat.FirstDayOfWeek;
+            CalendarWeekdays.Clear();
+            for (var offset = 0; offset < 7; offset++)
+            {
+                var weekday = (DayOfWeek)(((int)firstWeekday + offset) % 7);
+                CalendarWeekdays.Add(culture.DateTimeFormat.GetAbbreviatedDayName(weekday));
+            }
+
             var lookup = days.ToDictionary(day => day.Date);
             CalendarDays.Clear();
+            var leadingCells = (7 + (int)new DateTime(month.Year, month.Month, 1).DayOfWeek - (int)firstWeekday) % 7;
+            for (var index = 0; index < leadingCells; index++)
+                CalendarDays.Add(new CalendarDayCell(null, 0, 0, 0, string.Empty, true));
+
             var totalPlays = 0;
             long totalMilliseconds = 0;
             foreach (var dayNumber in Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month)))
@@ -267,12 +291,15 @@ public partial class MainWindowViewModel : ObservableObject
                 var date = new DateOnly(month.Year, month.Month, dayNumber);
                 if (lookup.TryGetValue(date, out var day))
                 {
-                    CalendarDays.Add(day);
+                    CalendarDays.Add(new CalendarDayCell(date, day.PlayCount, day.UniqueTracks,
+                        day.ListenedMilliseconds, dayNumber.ToString("00", culture)));
                     totalPlays += day.PlayCount;
                     totalMilliseconds += day.ListenedMilliseconds;
                 }
-                else CalendarDays.Add(new CalendarDayStat(date, 0, 0, 0));
+                else
+                    CalendarDays.Add(new CalendarDayCell(date, 0, 0, 0, dayNumber.ToString("00", culture)));
             }
+
             var activeDays = days.Count(day => day.PlayCount > 0);
             CalendarSummary = $"{totalPlays:N0} plays · {FormatListeningTime(TimeSpan.FromMilliseconds(totalMilliseconds))} listened · {activeDays} active days";
             CalendarStatus = totalPlays == 0
@@ -281,7 +308,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            CalendarStatus = $"Could not load Music Calendar: {exception.Message}";
+            if (loadVersion == Volatile.Read(ref _calendarLoadVersion))
+                CalendarStatus = $"Could not load Music Calendar: {exception.Message}";
         }
     }
 
@@ -289,9 +317,53 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task InspectTrackAsync(Track? track)
     {
         if (track is null) return;
+        if (!InspectorTracks.Any(item => item.Id == track.Id))
+            InspectorTracks.Insert(0, track);
         SelectedInspectorTrack = track;
         CurrentSection = "Audio Inspector";
         await InspectAudioFileAsync(track);
+    }
+
+
+    [RelayCommand]
+    private async Task SearchInspectorTracksAsync()
+    {
+        var query = InspectorSearchText.Trim();
+        var searchVersion = Interlocked.Increment(ref _inspectorSearchVersion);
+        if (query.Length < 2)
+        {
+            InspectorSearchStatus = "Enter at least 2 characters to search the full library.";
+            return;
+        }
+
+        IsSearchingInspectorTracks = true;
+        try
+        {
+            var total = await _libraryService.GetTrackCountAsync(query);
+            var matches = await _libraryService.GetTracksPageAsync(0, 50, query);
+            if (searchVersion != Volatile.Read(ref _inspectorSearchVersion)) return;
+            InspectorTracks.Clear();
+            foreach (var track in matches)
+                InspectorTracks.Add(track);
+            if (SelectedInspectorTrack is not null &&
+                !InspectorTracks.Any(track => track.Id == SelectedInspectorTrack.Id))
+                SelectedInspectorTrack = null;
+            InspectorSearchStatus = total == 0
+                ? "No tracks match this search."
+                : total > matches.Count
+                    ? $"Showing 50 of {total:N0} matches. Refine the search to narrow the results."
+                    : $"{total:N0} matching tracks.";
+        }
+        catch (Exception exception)
+        {
+            if (searchVersion == Volatile.Read(ref _inspectorSearchVersion))
+                InspectorSearchStatus = $"Could not search the library: {exception.Message}";
+        }
+        finally
+        {
+            if (searchVersion == Volatile.Read(ref _inspectorSearchVersion))
+                IsSearchingInspectorTracks = false;
+        }
     }
 
     [RelayCommand]

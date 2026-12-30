@@ -8,6 +8,10 @@ public sealed record AudioFileInspection
     public required string MimeType { get; init; }
     public required string Duration { get; init; }
     public required long FileSizeBytes { get; init; }
+    public string Codec { get; init; } = "Not reported";
+    public string MetadataQualityStatus { get; init; } = "Not checked";
+    public string MetadataWarnings { get; init; } = string.Empty;
+    public bool HasMetadataWarnings => !string.IsNullOrWhiteSpace(MetadataWarnings);
     public int? BitrateKbps { get; init; }
     public int? SampleRateHz { get; init; }
     public int? BitDepth { get; init; }
