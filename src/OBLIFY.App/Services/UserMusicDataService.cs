@@ -68,7 +68,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             ?? new PersistedPlayerState();
     }
 
-    public async Task SavePlayerStateAsync(IEnumerable<Guid> queueTrackIds, Guid? currentTrackId,
+    public async Task SavePlayerStateAsync(IEnumerable<Guid> queueTrackIds, Guid? currentTrackId, int currentQueueIndex,
         TimeSpan position, double volumePercent, bool shuffleEnabled, int repeatMode,
         CancellationToken cancellationToken = default)
     {
@@ -88,6 +88,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         {
             QueueTrackIdsJson = json,
             CurrentTrackId = currentTrackId,
+            CurrentQueueIndex = currentQueueIndex,
             PositionMilliseconds = (long)Math.Min(position.TotalMilliseconds, long.MaxValue),
             VolumePercent = Math.Clamp(volumePercent, 0, 100),
             ShuffleEnabled = shuffleEnabled,
