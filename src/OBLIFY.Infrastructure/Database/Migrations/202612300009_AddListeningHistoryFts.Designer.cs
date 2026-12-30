@@ -6,8 +6,6 @@ using OBLIFY.Infrastructure.Database;
 
 namespace OBLIFY.Infrastructure.Database.Migrations;
 
-[DbContext(typeof(OblifyDbContext))]
-[Migration("202612300009_AddListeningHistoryFts")]
 public sealed partial class AddListeningHistoryFts
 {
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
