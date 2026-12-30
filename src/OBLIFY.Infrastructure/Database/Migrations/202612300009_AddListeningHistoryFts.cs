@@ -8,7 +8,7 @@ namespace OBLIFY.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(OblifyDbContext))]
 [Migration("202612300009_AddListeningHistoryFts")]
-public sealed class AddListeningHistoryFts : Migration
+public sealed partial class AddListeningHistoryFts : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
