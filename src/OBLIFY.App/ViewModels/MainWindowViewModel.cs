@@ -519,13 +519,16 @@ public partial class MainWindowViewModel : ObservableObject
             if (TagEditPreviews.Any(preview => !currentPaths.Contains(Path.GetFullPath(preview.FilePath))))
                 throw new InvalidOperationException("The search results changed after the preview. Preview the batch again.");
 
-            var backups = await _audioTagEditor.ApplyBatchAsync(
-                TagEditPreviews.Select(preview => preview.FilePath).ToArray(), _pendingBatchTagChanges!);
+            var editedPaths = TagEditPreviews.Select(preview => preview.FilePath).ToArray();
+            var backups = await _audioTagEditor.ApplyBatchAsync(editedPaths, _pendingBatchTagChanges!);
+            var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
             IsBatchTagEditConfirmed = false;
             _pendingBatchTagChanges = null;
-            TagEditPreviewStatus = $"Updated {backups.Count:N0} files. Original files were backed up before editing.";
-            if (SelectedInspectorTrack is not null)
-                await InspectAudioFileAsync(SelectedInspectorTrack);
+            TagEditPreviewStatus = $"Updated {backups.Count:N0} files · refreshed {refreshed:N0} library records. Original files were backed up.";
+            await LoadLibraryAsync();
+            await LoadPlaylistsAsync();
+            await LoadUserMusicDataAsync();
+            await SearchInspectorTracksAsync();
         }
         catch (Exception exception)
         {
@@ -569,11 +572,17 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
+            var editedPaths = _pendingCsvTagRows.Select(row => row.FilePath).ToArray();
             var count = _pendingCsvTagRows.Count;
             await _audioTagEditor.ApplyCsvBatchAsync(_pendingCsvTagRows);
-            CsvTagImportStatus = $"Applied {count:N0} CSV changes. Original files were backed up.";
+            var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
+            CsvTagImportStatus = $"Applied {count:N0} CSV changes · refreshed {refreshed:N0} library records. Original files were backed up.";
             _pendingCsvTagRows = null;
             IsCsvTagEditConfirmed = false;
+            await LoadLibraryAsync();
+            await LoadPlaylistsAsync();
+            await LoadUserMusicDataAsync();
+            await SearchInspectorTracksAsync();
         }
         catch (Exception exception)
         {
