@@ -212,9 +212,12 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
                     _mediaPlayer.SetOutputDevice(null!);
                     _selectedAudioOutputDeviceId = null;
 
-                    using var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
+                    var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
                     if (!_mediaPlayer.Play(media))
+                    {
+                        media.Dispose();
                         throw new InvalidOperationException("LibVLC could not restart playback using the system default output.");
+                    }
 
                     _currentMedia = media;
                     _currentTrack = track;
@@ -271,7 +274,6 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         _currentMedia?.Dispose();
         _currentMedia = null;
         _currentTrack = null;
-        _recoveryGate.Dispose();
         _libVlc.Dispose();
         return ValueTask.CompletedTask;
     }
