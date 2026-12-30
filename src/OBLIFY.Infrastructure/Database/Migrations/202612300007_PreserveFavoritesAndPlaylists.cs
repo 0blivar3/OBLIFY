@@ -8,7 +8,7 @@ namespace OBLIFY.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(OblifyDbContext))]
 [Migration("202612300007_PreserveFavoritesAndPlaylists")]
-public sealed class PreserveFavoritesAndPlaylists : Migration
+public sealed partial class PreserveFavoritesAndPlaylists : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
