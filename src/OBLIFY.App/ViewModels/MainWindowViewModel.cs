@@ -637,7 +637,7 @@ public partial class MainWindowViewModel : ObservableObject
             var result = await _libraryService.ScanFolderAsync(FolderPath, progress, _scanCancellation.Token);
             await LoadLibraryAsync();
             await LoadLibraryFoldersAsync();
-            LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated · {result.Relinked} references restored · {result.Removed} removed · {result.Failed} skipped" + (result.IsComplete ? string.Empty : " · Sync incomplete; stale tracks preserved");
+            LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated · {result.Moved} moved files matched · {result.Relinked} references restored · {result.Removed} removed · {result.Failed} skipped" + (result.IsComplete ? string.Empty : " · Sync incomplete; stale tracks preserved");
             ScanProgressText = string.Empty;
         }
         catch (OperationCanceledException)
