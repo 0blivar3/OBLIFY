@@ -29,4 +29,29 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel)
             viewModel.FolderPath = selectedFolder.Path.LocalPath;
     }
+    private async void RestoreBackup_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.IsRestoreConfirmed)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose an OBLIFY database backup",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("SQLite database")
+                {
+                    Patterns = ["*.db", "*.sqlite", "*.sqlite3"]
+                }
+            ]
+        });
+
+        var selectedFile = files.FirstOrDefault();
+        if (selectedFile is null)
+            return;
+
+        await viewModel.RestoreDatabaseBackupAsync(selectedFile.Path.LocalPath);
+    }
+
 }
