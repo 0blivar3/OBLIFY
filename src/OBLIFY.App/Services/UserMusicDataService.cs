@@ -86,9 +86,10 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.ListeningHistory.AsNoTracking().Include(x => x.Track)
-            .OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
-            .Take(limit).ToListAsync(cancellationToken);
+        return await db.ListeningHistory
+            .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" ORDER BY \"PlayedAtUtc\" DESC, \"Id\" DESC LIMIT {limit}")
+            .AsNoTracking().Include(x => x.Track)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<ListeningHistoryPage> GetHistoryPageAsync(int pageIndex, int pageSize = 50,
@@ -134,11 +135,34 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             .Distinct().CountAsync(cancellationToken);
 
         var safePageIndex = Math.Min(pageIndex, totalCount == 0 ? 0 : (totalCount - 1) / pageSize);
-        var entries = await query.Include(entry => entry.Track)
-            .OrderByDescending(entry => entry.PlayedAtUtc)
-            .ThenByDescending(entry => entry.Id)
-            .Skip(safePageIndex * pageSize)
-            .Take(pageSize)
+        // SQLite cannot translate DateTimeOffset ORDER BY; use parameterized SQL for the page.
+        var sqlConditions = new List<string>();
+        var sqlParameters = new List<object>();
+        if (fromDate is not null)
+        {
+            var localStart = DateTime.SpecifyKind(fromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
+            sqlConditions.Add($"\\"PlayedAtUtc\\" >= {{{{sqlParameters.Count}}}}");
+            sqlParameters.Add(new DateTimeOffset(localStart.ToUniversalTime(), TimeSpan.Zero));
+        }
+        if (toDate is not null)
+        {
+            var localEnd = DateTime.SpecifyKind(toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
+            sqlConditions.Add($"\\"PlayedAtUtc\\" < {{{{sqlParameters.Count}}}}");
+            sqlParameters.Add(new DateTimeOffset(localEnd.ToUniversalTime(), TimeSpan.Zero));
+        }
+        if (!string.IsNullOrEmpty(normalizedSearch))
+        {
+            sqlConditions.Add($"(instr(\\"TrackTitle\\", {{{{sqlParameters.Count}}}}) > 0 OR instr(\\"TrackArtist\\", {{{{sqlParameters.Count}}}}) > 0 OR instr(\\"TrackAlbum\\", {{{{sqlParameters.Count}}}}) > 0)");
+            sqlParameters.Add(normalizedSearch);
+        }
+        var whereSql = sqlConditions.Count == 0 ? "1 = 1" : string.Join(" AND ", sqlConditions);
+        var limitIndex = sqlParameters.Count;
+        sqlParameters.Add(pageSize);
+        var offsetIndex = sqlParameters.Count;
+        sqlParameters.Add(safePageIndex * pageSize);
+        var pageSql = $"SELECT * FROM \\"ListeningHistory\\" WHERE {whereSql} ORDER BY \\"PlayedAtUtc\\" DESC, \\"Id\\" DESC LIMIT {{{{limitIndex}}}} OFFSET {{{{offsetIndex}}}}";
+        var entries = await db.ListeningHistory.FromSqlRaw(pageSql, sqlParameters.ToArray())
+            .AsNoTracking().Include(entry => entry.Track)
             .ToListAsync(cancellationToken);
 
         return new ListeningHistoryPage(entries, totalCount, uniqueTrackCount,
