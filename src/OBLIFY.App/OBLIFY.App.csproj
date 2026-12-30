@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>WinExe</OutputType><RootNamespace>OBLIFY.App</RootNamespace><AssemblyName>OBLIFY</AssemblyName></PropertyGroup>
+  <PropertyGroup><OutputType>WinExe</OutputType><RootNamespace>OBLIFY.App</RootNamespace><AssemblyName>OBLIFY</AssemblyName><Version>0.1.0</Version></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.9" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
