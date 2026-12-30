@@ -106,7 +106,17 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             throw new ArgumentException("The start date must not be after the end date.");
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.ListeningHistory.AsNoTracking();
+        var normalizedSearch = searchText?.Trim();
+        var ftsQuery = BuildHistorySearchQuery(normalizedSearch);
+        IQueryable<ListeningHistoryEntry> query = string.IsNullOrEmpty(ftsQuery)
+            ? db.ListeningHistory.AsNoTracking()
+            : db.ListeningHistory.FromSqlInterpolated($"""
+                SELECT h.* FROM "ListeningHistory" AS h
+                WHERE EXISTS (
+                    SELECT 1 FROM "ListeningHistoryFts"
+                    WHERE rowid = h."Id" AND "ListeningHistoryFts" MATCH {ftsQuery}
+                )
+                """).AsNoTracking();
         if (fromDate is not null)
         {
             var localStart = DateTime.SpecifyKind(fromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
@@ -119,11 +129,6 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             var endUtc = new DateTimeOffset(localEnd.ToUniversalTime(), TimeSpan.Zero);
             query = query.Where(entry => entry.PlayedAtUtc < endUtc);
         }
-
-        var normalizedSearch = searchText?.Trim();
-        if (!string.IsNullOrEmpty(normalizedSearch))
-            query = query.Where(entry => entry.TrackTitle.Contains(normalizedSearch) ||
-                entry.TrackArtist.Contains(normalizedSearch) || entry.TrackAlbum.Contains(normalizedSearch));
 
         var totalCount = await query.CountAsync(cancellationToken);
         var totalListened = await query.Select(entry => (long?)entry.ListenedMilliseconds)
@@ -154,10 +159,10 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             sqlConditions.Add($"\"PlayedAtUtc\" < {{{sqlParameters.Count}}}");
             sqlParameters.Add(new DateTimeOffset(localEnd.ToUniversalTime(), TimeSpan.Zero));
         }
-        if (!string.IsNullOrEmpty(normalizedSearch))
+        if (!string.IsNullOrEmpty(ftsQuery))
         {
-            sqlConditions.Add($"(instr(\"TrackTitle\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackArtist\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackAlbum\", {{{sqlParameters.Count}}}) > 0)");
-            sqlParameters.Add(normalizedSearch);
+            sqlConditions.Add($"EXISTS (SELECT 1 FROM \"ListeningHistoryFts\" WHERE rowid = \"ListeningHistory\".\"Id\" AND \"ListeningHistoryFts\" MATCH {{{sqlParameters.Count}}})");
+            sqlParameters.Add(ftsQuery);
         }
         var whereSql = sqlConditions.Count == 0 ? "1 = 1" : string.Join(" AND ", sqlConditions);
         var limitIndex = sqlParameters.Count;
@@ -442,6 +447,21 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             dailyGroups.Count == 0 ? null : dailyGroups[0].Date,
             peakHour,
             topTracks, topArtists, topAlbums, topGenres);
+    }
+
+    private static string? BuildHistorySearchQuery(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+
+        // Treat input as plain text, not FTS query syntax. Prefix matching keeps
+        // the previous forgiving search experience while avoiding MATCH operators.
+        var tokens = System.Text.RegularExpressions.Regex.Matches(value, @"[\\p{L}\\p{N}_]+")
+            .Select(match => match.Value)
+            .Where(token => token.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(12)
+            .ToArray();
+        return tokens.Length == 0 ? null : string.Join(" AND ", tokens.Select(token => $"\"{token.Replace("\"", "\"\"")}\"*"));
     }
 
     private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
