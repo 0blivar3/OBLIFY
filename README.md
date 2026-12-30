@@ -32,7 +32,25 @@ Audio Library Tools currently provides:
 
 A CSV template is available at [docs/tag-import-template.csv](docs/tag-import-template.csv). Supported columns are `FilePath`, `Title`, `Artist`, `Album`, `AlbumArtist`, `Genre`, `Year`, `TrackNumber`, `Composer`, `DiscNumber` and `BeatsPerMinute`. Import always previews the resolved files and requested changes before applying them.
 
-## Release packaging\n\nPushing a version tag matching `v*` triggers the Windows x64 self-contained publishing workflow and creates a GitHub Release with a ZIP artifact. The workflow runs the full Release build and test suite before publishing. Windows x64 is the first packaged target because the current application project explicitly includes the native VideoLAN.LibVLC.Windows runtime for Windows. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.\n\nExample release command:\n\n```bash\ngit tag v0.1.0\ngit push origin v0.1.0\n```\n\nThe generated Windows archive is currently a portable publish folder, not a signed MSI/MSIX installer. Code signing, installer UX, macOS native VLC runtime packaging and upgrade/migration validation remain release-hardening tasks.\n\nThe interface intentionally does not pretend that unfinished features work.
+## Release packaging
+
+Pushing a version tag matching `v*` triggers the Windows x64 self-contained build, runs the full Release test suite, and publishes a GitHub Release containing:
+- A per-user Windows installer with Start Menu shortcut and optional desktop shortcut.
+- A portable ZIP build.
+- A `latest.json` release manifest with version, asset URLs, file sizes and SHA-256 checksums.
+
+The installer does not require administrator rights. It installs the application under the current user's Local AppData Programs directory. OBLIFY's database and logs are stored separately under `%LOCALAPPDATA%\OBLIFY`, so installing a new version or uninstalling the application does not remove the user's library data.
+
+Example release command:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The manifest is the foundation for a future in-app update checker; automatic downloading and applying updates from inside OBLIFY are not implemented yet. Windows binaries are currently unsigned. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.
+
+The interface intentionally does not pretend that unfinished features work.
 
 ## Technology
 
@@ -62,7 +80,7 @@ dotnet test OBLIFY.slnx --configuration Release --no-build
 dotnet run --project src/OBLIFY.App/OBLIFY.App.csproj
 ```
 
-For Windows development and Windows-targeted publishing, the app references the native `VideoLAN.LibVLC.Windows` runtime. When cross-publishing from another OS, specify a Windows Runtime Identifier such as `win-x64` so the native runtime is included. The native package is large (about 138 MB on NuGet), so a future installer may offer the VLC runtime as a separate optional component.
+For Windows development and Windows-targeted publishing, the app references the native `VideoLAN.LibVLC.Windows` runtime. When cross-publishing from another OS, specify a Windows Runtime Identifier such as `win-x64` so the native runtime is included. The native package is large, so the installer currently bundles it for a self-contained offline installation.
 
 ## Data and privacy
 
