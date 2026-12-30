@@ -167,6 +167,10 @@ public sealed class PlaylistServiceTests
                 $"INSERT INTO \"TrackFavorites\" (\"TrackId\", \"AddedAtUtc\") VALUES ({track.Id}, {DateTimeOffset.UtcNow})");
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"INSERT INTO \"PlaylistTracks\" (\"PlaylistId\", \"TrackId\", \"Position\", \"DateAddedUtc\") VALUES ({playlist.Id}, {track.Id}, {0}, {DateTimeOffset.UtcNow})");
+            await db.Database.ExecuteSqlRawAsync("""
+                DROP INDEX IF EXISTS "IX_ListeningHistory_TrackFilePath";
+                ALTER TABLE "ListeningHistory" DROP COLUMN "TrackFilePath";
+                """);
             await db.Database.ExecuteSqlRawAsync(
                 "DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" IN ('202612300007_PreserveFavoritesAndPlaylists', '202612300008_AddTrackFilePathIdentity')");
             await db.Database.MigrateAsync();
