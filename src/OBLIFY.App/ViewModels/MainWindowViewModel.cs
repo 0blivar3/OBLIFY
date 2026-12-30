@@ -175,6 +175,36 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task RenameSelectedPlaylistAsync()
+    {
+        if (SelectedPlaylist is null || string.IsNullOrWhiteSpace(NewPlaylistName)) return;
+        try
+        {
+            await _playlistService.RenamePlaylistAsync(SelectedPlaylist.Id, NewPlaylistName);
+            NewPlaylistName = string.Empty;
+            await SelectPlaylistAsync(SelectedPlaylist.Id);
+            await LoadPlaylistsAsync();
+            PlaylistStatus = "Playlist renamed.";
+        }
+        catch (Exception exception) { PlaylistStatus = $"Could not rename playlist: {exception.Message}"; }
+    }
+
+    [RelayCommand]
+    private async Task MovePlaylistTrackUpAsync(Track? track) => await MovePlaylistTrackAsync(track, -1);
+
+    [RelayCommand]
+    private async Task MovePlaylistTrackDownAsync(Track? track) => await MovePlaylistTrackAsync(track, 1);
+
+    private async Task MovePlaylistTrackAsync(Track? track, int offset)
+    {
+        if (SelectedPlaylist is null || track is null) return;
+        var index = SelectedPlaylistTracks.ToList().FindIndex(item => item.Id == track.Id);
+        var newPosition = index + offset;
+        if (index < 0 || newPosition < 0 || newPosition >= SelectedPlaylistTracks.Count) return;
+        await _playlistService.MoveTrackAsync(SelectedPlaylist.Id, track.Id, newPosition);
+        await SelectPlaylistAsync(SelectedPlaylist.Id);
+    }
+    [RelayCommand]
     private async Task AddPageToPlaylistAsync()
     {
         if (SelectedPlaylist is null || Tracks.Count == 0) return;
