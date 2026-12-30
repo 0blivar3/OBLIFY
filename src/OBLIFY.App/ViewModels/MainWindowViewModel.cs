@@ -5,6 +5,7 @@ using OBLIFY.App.Services;
 using OBLIFY.Core.Models;
 using OBLIFY.Core.Enums;
 using OBLIFY.Infrastructure.Library;
+using OBLIFY.Infrastructure.Updates;
 
 namespace OBLIFY.App.ViewModels;
 
@@ -22,6 +23,8 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly AudioLibraryAuditService _audioLibraryAuditService;
     private readonly AudioTagEditor _audioTagEditor;
     private readonly AudioTagCsvImporter _audioTagCsvImporter;
+    private readonly UpdateService _updateService;
+    private AvailableUpdate? _availableUpdate;
     private IReadOnlyList<AudioTagCsvRow>? _pendingCsvTagRows;
     private CancellationTokenSource? _libraryAuditCancellation;
     private AudioTagChanges? _pendingBatchTagChanges;
@@ -75,6 +78,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private AudioOutputDeviceInfo? _selectedAudioOutputDevice;
     [ObservableProperty] private bool _isRefreshingAudioDevices;
     [ObservableProperty] private string _audioOutputStatus = "Using the system default audio output.";
+    [ObservableProperty] private string _applicationVersion = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+    [ObservableProperty] private string _updateStatus = "Check GitHub for the latest OBLIFY release.";
+    [ObservableProperty] private string _latestUpdateVersion = string.Empty;
+    [ObservableProperty] private bool _isCheckingForUpdates;
+    [ObservableProperty] private bool _isDownloadingUpdate;
+    [ObservableProperty] private bool _hasUpdateAvailable;
     [ObservableProperty] private bool _isMonthlyWrapped = true;
     [ObservableProperty] private int _wrappedPeriodOffset;
     [ObservableProperty] private bool _canGoToNextWrappedPeriod;
@@ -157,7 +166,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter, UpdateService updateService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -169,6 +178,7 @@ public partial class MainWindowViewModel : ObservableObject
         _audioLibraryAuditService = audioLibraryAuditService;
         _audioTagEditor = audioTagEditor;
         _audioTagCsvImporter = audioTagCsvImporter;
+        _updateService = updateService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -275,6 +285,71 @@ public partial class MainWindowViewModel : ObservableObject
         _ = LoadHistoryPageAsync();
     }
 
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (IsCheckingForUpdates || IsDownloadingUpdate)
+            return;
+
+        IsCheckingForUpdates = true;
+        HasUpdateAvailable = false;
+        _availableUpdate = null;
+        UpdateStatus = "Checking the official OBLIFY release manifest…";
+        try
+        {
+            var currentVersion = typeof(MainWindowViewModel).Assembly.GetName().Version ?? new Version(0, 1, 0);
+            var update = await _updateService.CheckForUpdateAsync(currentVersion);
+            if (update is null)
+            {
+                LatestUpdateVersion = string.Empty;
+                UpdateStatus = $"OBLIFY {ApplicationVersion} is up to date.";
+                return;
+            }
+
+            _availableUpdate = update;
+            LatestUpdateVersion = update.Version.ToString(3);
+            HasUpdateAvailable = true;
+            UpdateStatus = $"OBLIFY {LatestUpdateVersion} is available · {(update.Size / 1024d / 1024d):N1} MB. The installer will be checksum-verified before it starts.";
+        }
+        catch (Exception exception)
+        {
+            UpdateStatus = $"Could not check for updates: {exception.Message}";
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadAndInstallUpdateAsync()
+    {
+        if (_availableUpdate is null || IsDownloadingUpdate)
+            return;
+
+        IsDownloadingUpdate = true;
+        try
+        {
+            UpdateStatus = $"Downloading OBLIFY {_availableUpdate.Version.ToString(3)}…";
+            var updateDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "OBLIFY", "Updates");
+            var installerPath = await _updateService.DownloadInstallerAsync(
+                _availableUpdate, updateDirectory);
+            UpdateStatus = "Download verified. Starting the signed-by-checksum GitHub release installer…";
+            _ = UpdateService.StartInstaller(installerPath);
+            UpdateStatus = "Installer started. Follow its instructions to complete the update; your local library data is kept separately.";
+        }
+        catch (Exception exception)
+        {
+            UpdateStatus = $"Update could not be installed: {exception.Message}";
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+        }
+    }
 
     [RelayCommand]
     private async Task PreviousCalendarMonthAsync()
