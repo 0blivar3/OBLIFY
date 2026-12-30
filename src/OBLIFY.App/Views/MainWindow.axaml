@@ -90,10 +90,11 @@
             </ItemsControl>
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="6">
-            <Grid ColumnDefinitions="*,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
               <TextBlock Text="{Binding SelectedPlaylist.Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Content="Add current page" Command="{Binding AddPageToPlaylistCommand}"/>
-              <Button Grid.Column="2" Content="Play playlist" Command="{Binding PlaySelectedPlaylistCommand}" Margin="6,0,0,0"/>
+              <Button Grid.Column="1" Content="Rename" Command="{Binding RenameSelectedPlaylistCommand}"/>
+              <Button Grid.Column="2" Content="Add current page" Command="{Binding AddPageToPlaylistCommand}" Margin="5,0,0,0"/>
+              <Button Grid.Column="3" Content="Play playlist" Command="{Binding PlaySelectedPlaylistCommand}" Margin="5,0,0,0"/>
             </Grid>
             <TextBlock Text="{Binding PlaylistStatus}" FontSize="11" Foreground="#A7A7A7"/>
             <ItemsControl ItemsSource="{Binding SelectedPlaylistTracks}">
@@ -167,7 +168,7 @@
         <Separator Margin="0,12"/>
         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
           <TextBlock Text="PLAYBACK QUEUE" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="{Binding IsShuffleEnabled, StringFormat=Shuffle: {0}}" Command="{Binding ToggleShuffleCommand}" Padding="8,3"/>
+          <Button Grid.Column="1" Content="Shuffle" Command="{Binding ToggleShuffleCommand}" Padding="8,3"/>
           <Button Grid.Column="2" Content="{Binding RepeatMode, StringFormat=Repeat: {0}}" Command="{Binding CycleRepeatModeCommand}" Padding="8,3" Margin="4,0,0,0"/>
           <Button Grid.Column="3" Content="Clear" Command="{Binding ClearQueueCommand}" Padding="8,3" Margin="4,0,0,0"/>
         </Grid>
