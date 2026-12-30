@@ -51,6 +51,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isWrappedSection;
     [ObservableProperty] private bool _isMonthlyWrapped = true;
     [ObservableProperty] private int _wrappedPeriodOffset;
+    [ObservableProperty] private bool _canGoToNextWrappedPeriod;
+    private int _wrappedLoadVersion;
     [ObservableProperty] private string _wrappedTitle = "Your listening story";
     [ObservableProperty] private string _wrappedSummary = "Your recap will appear after you listen to music.";
     [ObservableProperty] private string _wrappedStatus = string.Empty;
@@ -138,6 +140,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             _ = LoadUserMusicDataAsync();
             _ = LoadStatisticsAsync();
+            if (IsWrappedSection) _ = LoadWrappedAsync();
         });
 
     public Task SavePlayerStateAsync() => _playbackController.SaveStateAsync();
@@ -180,15 +183,11 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnHistoryToDateChanged(string value) => ApplyHistoryFilters();
     partial void OnHistorySearchTextChanged(string value) => ApplyHistoryFilters();
 
-    partial void OnIsMonthlyWrappedChanged(bool value)
-    {
-        if (IsWrappedSection) _ = LoadWrappedAsync();
-    }
-
     [RelayCommand]
     private async Task PreviousWrappedPeriodAsync()
     {
         WrappedPeriodOffset--;
+        CanGoToNextWrappedPeriod = false;
         await LoadWrappedAsync();
     }
 
@@ -196,6 +195,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NextWrappedPeriodAsync()
     {
         if (WrappedPeriodOffset < 0) WrappedPeriodOffset++;
+        CanGoToNextWrappedPeriod = WrappedPeriodOffset < 0;
         await LoadWrappedAsync();
     }
 
@@ -204,6 +204,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         IsMonthlyWrapped = true;
         WrappedPeriodOffset = 0;
+        CanGoToNextWrappedPeriod = false;
         await LoadWrappedAsync();
     }
 
@@ -220,6 +221,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadWrappedAsync()
     {
+        var loadVersion = ++_wrappedLoadVersion;
         try
         {
             var today = DateTime.Today;
@@ -241,6 +243,7 @@ public partial class MainWindowViewModel : ObservableObject
                 : periodStart.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) + " Wrapped";
 
             var snapshot = await _userMusicDataService.GetWrappedAsync(startUtc, endUtc, 5);
+            if (loadVersion != _wrappedLoadVersion) return;
             WrappedTopTracks.Clear();
             foreach (var item in snapshot.TopTracks) WrappedTopTracks.Add(item);
             WrappedTopArtists.Clear();
@@ -268,7 +271,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            WrappedStatus = $"Could not build Wrapped: {exception.Message}";
+            if (loadVersion == _wrappedLoadVersion)
+                WrappedStatus = $"Could not build Wrapped: {exception.Message}";
         }
     }
 
