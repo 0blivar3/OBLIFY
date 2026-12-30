@@ -51,6 +51,10 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
         {
             b.Property<Guid>("TrackId").HasColumnType("TEXT");
             b.Property<DateTimeOffset>("AddedAtUtc").HasColumnType("TEXT");
+            b.Property<string>("TrackTitle").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackGenre").HasColumnType("TEXT");
             b.HasKey("TrackId");
             b.ToTable("TrackFavorites");
         });
@@ -85,6 +89,10 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.Property<Guid>("TrackId").HasColumnType("TEXT");
             b.Property<DateTimeOffset>("DateAddedUtc").HasColumnType("TEXT");
             b.Property<int>("Position").HasColumnType("INTEGER");
+            b.Property<string>("TrackTitle").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackGenre").HasColumnType("TEXT");
             b.HasKey("PlaylistId", "TrackId");
             b.HasIndex("PlaylistId", "Position").IsUnique();
             b.HasIndex("TrackId");
@@ -98,21 +106,11 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.Navigation("Track");
         });
 
-        modelBuilder.Entity("OBLIFY.Core.Models.TrackFavorite", b =>
-        {
-            b.HasOne("OBLIFY.Core.Models.Track", "Track")
-                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
-            b.Navigation("Track");
-        });
-
         modelBuilder.Entity("OBLIFY.Core.Models.PlaylistTrack", b =>
         {
             b.HasOne("OBLIFY.Core.Models.Playlist", "Playlist")
                 .WithMany("Entries").HasForeignKey("PlaylistId").OnDelete(DeleteBehavior.Cascade).IsRequired();
-            b.HasOne("OBLIFY.Core.Models.Track", "Track")
-                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
             b.Navigation("Playlist");
-            b.Navigation("Track");
         });
 
         modelBuilder.Entity("OBLIFY.Core.Models.Playlist", b =>
