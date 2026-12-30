@@ -78,6 +78,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _historySearchText = string.Empty;
     [ObservableProperty] private string _historySummary = "No listening history yet.";
     [ObservableProperty] private string _historyStatus = string.Empty;
+    [ObservableProperty] private int _historyPageIndex;
+    [ObservableProperty] private string _historyPageStatus = "Page 1";
+    [ObservableProperty] private bool _canGoToPreviousHistoryPage;
+    [ObservableProperty] private bool _canGoToNextHistoryPage;
+    private const int HistoryPageSize = 50;
+    private int _historyLoadVersion;
     [ObservableProperty] private bool _isRightPanelOpen = true;
     [ObservableProperty] private string _folderPath = string.Empty;
     [ObservableProperty] private string _searchText = string.Empty;
@@ -162,10 +168,10 @@ public partial class MainWindowViewModel : ObservableObject
                 FavoriteTracks.Add(track);
                 _favoriteTrackIds.Add(track.Id);
             }
-            var history = await _userMusicDataService.GetHistoryAsync(5000);
+            var history = await _userMusicDataService.GetHistoryAsync(10);
             ListeningHistory.Clear();
             foreach (var entry in history) ListeningHistory.Add(entry);
-            ApplyHistoryFilters();
+            await LoadHistoryPageAsync();
         }
         catch (Exception exception)
         {
@@ -179,14 +185,20 @@ public partial class MainWindowViewModel : ObservableObject
         IsHistorySection = value == "Listening History";
         IsStatisticsSection = value == "Statistics";
         IsWrappedSection = value == "OBLIFY Wrapped";
-        if (IsHistorySection) ApplyHistoryFilters();
+        if (IsHistorySection) _ = LoadHistoryPageAsync();
         if (IsStatisticsSection) _ = LoadStatisticsAsync();
         if (IsWrappedSection) _ = LoadWrappedAsync();
     }
 
-    partial void OnHistoryFromDateChanged(string value) => ApplyHistoryFilters();
-    partial void OnHistoryToDateChanged(string value) => ApplyHistoryFilters();
-    partial void OnHistorySearchTextChanged(string value) => ApplyHistoryFilters();
+    partial void OnHistoryFromDateChanged(string value) => ResetHistoryPageAndLoad();
+    partial void OnHistoryToDateChanged(string value) => ResetHistoryPageAndLoad();
+    partial void OnHistorySearchTextChanged(string value) => ResetHistoryPageAndLoad();
+
+    private void ResetHistoryPageAndLoad()
+    {
+        HistoryPageIndex = 0;
+        _ = LoadHistoryPageAsync();
+    }
 
     [RelayCommand]
     private async Task PreviousWrappedPeriodAsync()
@@ -393,42 +405,73 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshStatisticsAsync() => await LoadStatisticsAsync();
 
-    private void ApplyHistoryFilters()
+    private async Task LoadHistoryPageAsync()
     {
-        FilteredListeningHistory.Clear();
-        DateOnly? from = DateOnly.TryParseExact(HistoryFromDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedFrom)
+        var version = Interlocked.Increment(ref _historyLoadVersion);
+        DateOnly? from = DateOnly.TryParseExact(HistoryFromDate, "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedFrom)
             ? parsedFrom : null;
-        DateOnly? to = DateOnly.TryParseExact(HistoryToDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
+        DateOnly? to = DateOnly.TryParseExact(HistoryToDate, "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
             ? parsedTo : null;
+
         if (!string.IsNullOrWhiteSpace(HistoryFromDate) && from is null)
-            HistoryStatus = "Start date is invalid. Use YYYY-MM-DD.";
-        else if (!string.IsNullOrWhiteSpace(HistoryToDate) && to is null)
-            HistoryStatus = "End date is invalid. Use YYYY-MM-DD.";
-        else if (from is not null && to is not null && from > to)
-            HistoryStatus = "Start date must not be after end date.";
-        else
-            HistoryStatus = string.Empty;
-
-        var query = HistorySearchText.Trim();
-        var filtered = ListeningHistory.Where(entry =>
         {
-            var localDate = DateOnly.FromDateTime(entry.PlayedAtUtc.ToLocalTime().DateTime);
-            if (from is not null && localDate < from.Value) return false;
-            if (to is not null && localDate > to.Value) return false;
-            if (query.Length == 0) return true;
-            return entry.DisplayTitle.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                entry.DisplayArtist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                entry.DisplayAlbum.Contains(query, StringComparison.OrdinalIgnoreCase);
-        }).ToList();
+            HistoryStatus = "Start date is invalid. Use YYYY-MM-DD.";
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(HistoryToDate) && to is null)
+        {
+            HistoryStatus = "End date is invalid. Use YYYY-MM-DD.";
+            return;
+        }
+        if (from is not null && to is not null && from > to)
+        {
+            HistoryStatus = "Start date must not be after end date.";
+            return;
+        }
 
-        foreach (var entry in filtered) FilteredListeningHistory.Add(entry);
-        var totalTime = TimeSpan.FromMilliseconds(filtered.Sum(x => Math.Max(0, x.ListenedMilliseconds)));
-        var uniqueTracks = filtered.Select(x => x.TrackId?.ToString() ??
-            $"{x.TrackTitle}|{x.TrackArtist}|{x.TrackAlbum}").Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        HistorySummary = $"{filtered.Count:N0} plays  ·  {uniqueTracks:N0} unique tracks  ·  {FormatListeningTime(totalTime)} listened";
-        if (string.IsNullOrEmpty(HistoryStatus))
-            HistoryStatus = ListeningHistory.Count == 0 ? "Your listening history will appear here after you play music." :
-                $"Showing {filtered.Count:N0} of {ListeningHistory.Count:N0} recent plays.";
+        try
+        {
+            var page = await _userMusicDataService.GetHistoryPageAsync(
+                HistoryPageIndex, HistoryPageSize, HistorySearchText, from, to);
+            if (version != Volatile.Read(ref _historyLoadVersion)) return;
+
+            HistoryPageIndex = page.PageIndex;
+            FilteredListeningHistory.Clear();
+            foreach (var entry in page.Entries) FilteredListeningHistory.Add(entry);
+
+            HistorySummary = $"{page.TotalCount:N0} plays  ·  {page.UniqueTrackCount:N0} unique tracks  ·  {FormatListeningTime(TimeSpan.FromMilliseconds(page.TotalListenedMilliseconds))} listened";
+            CanGoToPreviousHistoryPage = page.PageIndex > 0;
+            CanGoToNextHistoryPage = page.PageIndex + 1 < page.PageCount;
+            HistoryPageStatus = page.PageCount == 0
+                ? "No pages"
+                : $"Page {page.PageIndex + 1} of {page.PageCount} · {page.TotalCount:N0} plays";
+            HistoryStatus = page.TotalCount == 0
+                ? "No listening sessions match these filters."
+                : "History is filtered and paginated directly in the local database.";
+        }
+        catch (Exception exception)
+        {
+            if (version == Volatile.Read(ref _historyLoadVersion))
+                HistoryStatus = $"Could not load history: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task PreviousHistoryPageAsync()
+    {
+        if (!CanGoToPreviousHistoryPage) return;
+        HistoryPageIndex--;
+        await LoadHistoryPageAsync();
+    }
+
+    [RelayCommand]
+    private async Task NextHistoryPageAsync()
+    {
+        if (!CanGoToNextHistoryPage) return;
+        HistoryPageIndex++;
+        await LoadHistoryPageAsync();
     }
 
     private static string FormatListeningTime(TimeSpan duration)
@@ -444,6 +487,8 @@ public partial class MainWindowViewModel : ObservableObject
         HistoryFromDate = string.Empty;
         HistoryToDate = string.Empty;
         HistorySearchText = string.Empty;
+        HistoryPageIndex = 0;
+        _ = LoadHistoryPageAsync();
     }
 
     [RelayCommand]
@@ -465,7 +510,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task RefreshHistoryAsync()
     {
         await LoadUserMusicDataAsync();
-        ApplyHistoryFilters();
     }
 
     public bool IsFavorite(Guid trackId) => _favoriteTrackIds.Contains(trackId);
@@ -596,7 +640,7 @@ public partial class MainWindowViewModel : ObservableObject
             SelectedPlaylistTracks.Clear();
             if (playlist is not null)
                 foreach (var entry in playlist.Entries.OrderBy(entry => entry.Position))
-                    if (entry.Track is not null) SelectedPlaylistTracks.Add(entry.Track);
+                    SelectedPlaylistTracks.Add(entry.DisplayTrack);
             PlaylistStatus = playlist is null
                 ? "Playlist not found."
                 : $"{playlist.Name} · {SelectedPlaylistTracks.Count} tracks";
@@ -680,15 +724,27 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task PlaySelectedPlaylistAsync()
     {
-        if (SelectedPlaylistTracks.Count == 0) return;
-        await _playbackController.PlayQueueAsync(SelectedPlaylistTracks);
+        var playableTracks = SelectedPlaylistTracks.Where(track => !string.IsNullOrWhiteSpace(track.FilePath) && File.Exists(track.FilePath)).ToList();
+        if (playableTracks.Count == 0)
+        {
+            PlaylistStatus = "None of the playlist tracks are currently available in the library.";
+            return;
+        }
+        await _playbackController.PlayQueueAsync(playableTracks);
         IsPlaying = true;
+        if (playableTracks.Count != SelectedPlaylistTracks.Count)
+            PlaylistStatus = $"Queued {playableTracks.Count} available tracks; {SelectedPlaylistTracks.Count - playableTracks.Count} are unavailable.";
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(Track? track)
     {
         if (track is null) return;
+        if (string.IsNullOrWhiteSpace(track.FilePath) || !File.Exists(track.FilePath))
+        {
+            PlaylistStatus = "This track is no longer available at its original file location.";
+            return;
+        }
         await _playbackController.EnqueueAsync(track);
         IsPlaying = CurrentTrack is not null;
         PlaylistStatus = $"Added to queue: {track.Title}";
@@ -755,6 +811,11 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (track is null)
             return;
+        if (string.IsNullOrWhiteSpace(track.FilePath) || !File.Exists(track.FilePath))
+        {
+            LibraryStatus = "This track is no longer available at its original file location.";
+            return;
+        }
 
         try
         {
