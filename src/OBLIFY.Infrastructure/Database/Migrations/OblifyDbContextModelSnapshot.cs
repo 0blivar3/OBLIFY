@@ -32,6 +32,7 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
         {
             b.Property<int>("Id").HasColumnType("INTEGER");
             b.Property<Guid?>("CurrentTrackId").HasColumnType("TEXT");
+            b.Property<int>("CurrentQueueIndex").HasColumnType("INTEGER");
             b.Property<double>("VolumePercent").HasColumnType("REAL");
             b.Property<long>("PositionMilliseconds").HasColumnType("INTEGER");
             b.Property<int>("RepeatMode").HasColumnType("INTEGER");
