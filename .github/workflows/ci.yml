@@ -25,3 +25,16 @@ jobs:
       - run: dotnet restore OBLIFY.slnx
       - run: dotnet build OBLIFY.slnx --configuration Release --no-restore
       - run: dotnet test OBLIFY.slnx --configuration Release --no-build
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Publish Windows installer payload
+        if: runner.os == 'Windows'
+        run: dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
+      - name: Compile Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=0.0.0-ci" "installer/OBLIFY.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
