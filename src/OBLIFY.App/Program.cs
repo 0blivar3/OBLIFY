@@ -10,6 +10,7 @@ using OBLIFY.Core.Playback;
 using OBLIFY.Infrastructure.Audio;
 using OBLIFY.Infrastructure.Database;
 using OBLIFY.Infrastructure.Library;
+using OBLIFY.Infrastructure.Updates;
 using Serilog;
 
 namespace OBLIFY.App;
@@ -31,6 +32,8 @@ internal static class Program
             {
                 services.AddDbContextFactory<OblifyDbContext>(options =>
                     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
+                services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromMinutes(5) });
+                services.AddSingleton<UpdateService>();
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<PlaybackQueue>();
                 services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
