@@ -116,13 +116,10 @@ public sealed class AudioLibraryAuditService
                 {
                     issues.Add(new(track.Id, path, LibraryIssueKind.MissingArtwork, "No embedded artwork was found."));
                 }
-                else if (pictures.Any(picture => picture.Data is null || picture.Data.Count == 0 ||
-                                                  picture.Data.Count > 20 * 1024 * 1024 ||
-                                                  string.IsNullOrWhiteSpace(picture.MimeType) ||
-                                                  !picture.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
+                else if (pictures.Any(picture => !IsValidArtwork(picture)))
                 {
                     issues.Add(new(track.Id, path, LibraryIssueKind.InvalidArtwork,
-                        "Embedded artwork has an empty, oversized or unsupported MIME payload."));
+                        "Embedded artwork has an invalid image signature, empty payload, oversized data or unsupported MIME type."));
                 }
 
                 checkedFiles++;
@@ -271,6 +268,30 @@ public sealed class AudioLibraryAuditService
         {
             _cacheGate.Release();
         }
+    }
+
+    private static bool IsValidArtwork(TagLib.IPicture picture)
+    {
+        if (picture.Data is null || picture.Data.Count < 8 || picture.Data.Count > 20 * 1024 * 1024)
+            return false;
+
+        var data = picture.Data.ToArray();
+        var mime = picture.MimeType?.ToLowerInvariant();
+        return mime switch
+        {
+            "image/png" => data.AsSpan().StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+            "image/jpeg" or "image/jpg" => data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF,
+            "image/gif" => data.Length >= 6 &&
+                (System.Text.Encoding.ASCII.GetString(data, 0, 6) is "GIF87a" or "GIF89a"),
+            "image/webp" => data.Length >= 12 &&
+                System.Text.Encoding.ASCII.GetString(data, 0, 4) == "RIFF" &&
+                System.Text.Encoding.ASCII.GetString(data, 8, 4) == "WEBP",
+            "image/bmp" or "image/x-ms-bmp" => data[0] == (byte)'B' && data[1] == (byte)'M',
+            "image/tiff" => data.Length >= 4 &&
+                ((data[0] == (byte)'I' && data[1] == (byte)'I' && data[2] == 42 && data[3] == 0) ||
+                 (data[0] == (byte)'M' && data[1] == (byte)'M' && data[2] == 0 && data[3] == 42)),
+            _ => false
+        };
     }
 
     private static void AddMissing(
