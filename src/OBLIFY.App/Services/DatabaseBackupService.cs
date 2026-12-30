@@ -77,7 +77,8 @@ public sealed class DatabaseBackupService(
             throw new FileNotFoundException("The selected backup file does not exist.", fullBackupPath);
 
         await ValidateBackupAsync(fullBackupPath, cancellationToken);
-        var safetyBackupPath = await CreateBackupAsync(cancellationToken: cancellationToken);
+        var safetyDirectory = Path.Combine(Path.GetDirectoryName(fullBackupPath)!, "OBLIFY-Safety");
+        var safetyBackupPath = await CreateBackupAsync(safetyDirectory, cancellationToken);
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var connectionString = db.Database.GetConnectionString()
