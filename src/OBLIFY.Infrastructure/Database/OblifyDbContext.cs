@@ -40,8 +40,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         var playlistTrack = modelBuilder.Entity<PlaylistTrack>();
         playlistTrack.HasKey(x => new { x.PlaylistId, x.TrackId });
         playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
-        playlistTrack.HasOne(x => x.Track).WithMany()
-            .HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+        playlistTrack.Ignore(x => x.Track);
 
         var history = modelBuilder.Entity<ListeningHistoryEntry>();
         history.HasKey(x => x.Id);
@@ -51,7 +50,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
 
         var favorite = modelBuilder.Entity<TrackFavorite>();
         favorite.HasKey(x => x.TrackId);
-        favorite.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+        favorite.Ignore(x => x.Track);
 
         var playerState = modelBuilder.Entity<PersistedPlayerState>();
         playerState.HasKey(x => x.Id);
