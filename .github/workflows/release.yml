@@ -4,19 +4,35 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version to package (for example 0.1.0)"
+        required: true
+        default: "0.1.0"
 
 permissions:
   contents: write
 
 jobs:
   publish-windows:
-    name: Publish Windows x64
+    name: Build and validate Windows x64 packages
     runs-on: windows-latest
+    env:
+      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_VERSION.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$') {
+            throw "Release version '$version' is not valid semantic version syntax."
+          }
+          "OBLIFY_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Restore
         run: dotnet restore OBLIFY.slnx
       - name: Build and test
@@ -26,58 +42,64 @@ jobs:
       - name: Publish self-contained application
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          if ($version -notmatch '^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$') {
-            throw "Release tag must contain a valid semantic version, for example v0.1.0."
-          }
-          dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true "-p:Version=$version" -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
+          dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true "-p:Version=$env:OBLIFY_VERSION" -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "artifacts/OBLIFY-win-x64/OBLIFY.App.exe")) { throw "Published application executable is missing." }
       - name: Package portable build
         shell: pwsh
-        run: Compress-Archive -Path artifacts/OBLIFY-win-x64/* -DestinationPath artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip
+        run: |
+          Compress-Archive -Path artifacts/OBLIFY-win-x64/* -DestinationPath "artifacts/OBLIFY-$env:OBLIFY_VERSION-win-x64.zip"
+          if (-not (Test-Path "artifacts/OBLIFY-$env:OBLIFY_VERSION-win-x64.zip")) { throw "Portable ZIP was not created." }
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
       - name: Build Windows installer
         shell: pwsh
         run: |
-          $env:OBLIFY_VERSION = "${{ github.ref_name }}".TrimStart('v')
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:OBLIFY_VERSION" "installer/OBLIFY.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Generate update manifest and checksums
+          $installer = "artifacts/OBLIFY-$env:OBLIFY_VERSION-win-x64-setup.exe"
+          if (-not (Test-Path $installer)) { throw "Windows installer was not created: $installer" }
+      - name: Generate and validate update manifest
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          $portable = Get-Item "artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip"
-          $installer = Get-Item "artifacts/OBLIFY-$version-win-x64-setup.exe"
+          $portable = Get-Item "artifacts/OBLIFY-$env:OBLIFY_VERSION-win-x64.zip"
+          $installer = Get-Item "artifacts/OBLIFY-$env:OBLIFY_VERSION-win-x64-setup.exe"
           $manifest = [ordered]@{
             product = "OBLIFY"
-            version = $version
-            tag = "${{ github.ref_name }}"
+            version = $env:OBLIFY_VERSION
+            tag = "v$env:OBLIFY_VERSION"
             platform = "win-x64"
             assets = @(
-              [ordered]@{
-                kind = "installer"
-                file = $installer.Name
-                url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($installer.Name)"
-                size = $installer.Length
-                sha256 = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              },
-              [ordered]@{
-                kind = "portable"
-                file = $portable.Name
-                url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($portable.Name)"
-                size = $portable.Length
-                sha256 = (Get-FileHash $portable.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              }
+              [ordered]@{ kind = "installer"; file = $installer.Name; url = "https://github.com/${{ github.repository }}/releases/download/v$env:OBLIFY_VERSION/$($installer.Name)"; size = $installer.Length; sha256 = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant() },
+              [ordered]@{ kind = "portable"; file = $portable.Name; url = "https://github.com/${{ github.repository }}/releases/download/v$env:OBLIFY_VERSION/$($portable.Name)"; size = $portable.Length; sha256 = (Get-FileHash $portable.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
             )
           }
-          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path artifacts/latest.json -Encoding utf8
+          $manifestPath = "artifacts/latest.json"
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path $manifestPath -Encoding utf8
+          $check = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          if ($check.product -ne "OBLIFY" -or $check.version -ne $env:OBLIFY_VERSION -or $check.platform -ne "win-x64" -or $check.assets.Count -ne 2) { throw "Generated update manifest failed validation." }
+          foreach ($asset in $check.assets) {
+            if (-not (Test-Path "artifacts/$($asset.file)")) { throw "Manifest asset is missing: $($asset.file)" }
+            if ($asset.size -le 0 -or $asset.sha256 -notmatch '^[0-9a-f]{64}$') { throw "Manifest asset metadata is invalid: $($asset.file)" }
+          }
+      - name: Upload validation packages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBLIFY-${{ env.OBLIFY_VERSION }}-windows-validation
+          path: |
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
+            artifacts/latest.json
+          if-no-files-found: error
+          compression-level: 0
       - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip
-            artifacts/OBLIFY-*-win-x64-setup.exe
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
             artifacts/latest.json
