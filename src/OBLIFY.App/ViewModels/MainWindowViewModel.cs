@@ -1681,7 +1681,7 @@ public partial class MainWindowViewModel : ObservableObject
     private static string FormatPlaybackTime(TimeSpan value)
     {
         if (value < TimeSpan.Zero) value = TimeSpan.Zero;
-        return value.TotalHours >= 1 ? value.ToString(@"h\\:mm\\:ss") : value.ToString(@"m\\:ss");
+        return value.TotalHours >= 1 ? value.ToString(@"h\:mm\:ss") : value.ToString(@"m\:ss");
     }
 
     public async Task SeekToAsync(double seconds)
