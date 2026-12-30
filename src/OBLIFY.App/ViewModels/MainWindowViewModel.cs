@@ -126,7 +126,7 @@ public partial class MainWindowViewModel : ObservableObject
                 FavoriteTracks.Add(track);
                 _favoriteTrackIds.Add(track.Id);
             }
-            var history = await _userMusicDataService.GetHistoryAsync(300);
+            var history = await _userMusicDataService.GetHistoryAsync(5000);
             ListeningHistory.Clear();
             foreach (var entry in history) ListeningHistory.Add(entry);\n            ApplyHistoryFilters();
         }
@@ -139,9 +139,9 @@ public partial class MainWindowViewModel : ObservableObject
     private void ApplyHistoryFilters()
     {
         FilteredListeningHistory.Clear();
-        DateOnly? from = DateOnly.TryParse(HistoryFromDate, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.DateTimeStyles.None, out var parsedFrom)
+        DateOnly? from = DateOnly.TryParseExact(HistoryFromDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedFrom)
             ? parsedFrom : null;
-        DateOnly? to = DateOnly.TryParse(HistoryToDate, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
+        DateOnly? to = DateOnly.TryParseExact(HistoryToDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
             ? parsedTo : null;
         if (!string.IsNullOrWhiteSpace(HistoryFromDate) && from is null)
             HistoryStatus = "Start date is invalid. Use your system date format.";
