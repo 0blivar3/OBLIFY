@@ -26,6 +26,17 @@ public sealed class LibraryService(
             .ThenBy(track => track.Title).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Track>> GetTracksForQueueAsync(
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await ApplySearch(db.Tracks.AsNoTracking(), searchText)
+            .OrderBy(track => track.Artist).ThenBy(track => track.Album).ThenBy(track => track.TrackNumber)
+            .ThenBy(track => track.Title).ThenBy(track => track.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<int> GetTrackCountAsync(string? searchText = null, CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
