@@ -300,6 +300,37 @@
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
             <StackPanel Spacing="10">
+              <TextBlock Text="BATCH TAG EDITOR" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <TextBlock Text="Changes apply to all tracks currently shown in the search results. Leave a field blank to keep its existing value."
+                         FontSize="11" Foreground="#A7A7A7" TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <TextBox Text="{Binding BatchTagTitle}" Watermark="New title"/>
+                <TextBox Grid.Column="1" Text="{Binding BatchTagArtist}" Watermark="New artist"/>
+                <TextBox Grid.Column="2" Text="{Binding BatchTagAlbum}" Watermark="New album"/>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Preview changes" Command="{Binding PreviewBatchTagEditsCommand}"
+                        IsEnabled="{Binding !IsPreviewingTagEdits}"/>
+                <Button Content="Apply to all results" Command="{Binding ApplyBatchTagEditsCommand}"
+                        IsEnabled="{Binding IsBatchTagEditConfirmed}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding TagEditPreviewStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <CheckBox Content="I reviewed the preview and confirm editing every result shown above"
+                        IsChecked="{Binding IsBatchTagEditConfirmed}"/>
+              <ItemsControl ItemsSource="{Binding TagEditPreviews}">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <StackPanel Spacing="2" Margin="0,3">
+                    <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewTitle}" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="A byte-for-byte backup is saved before each file is changed. If any file in the batch fails, OBLIFY attempts to restore all earlier files in that batch."
+                         FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
+            <StackPanel Spacing="10">
               <TextBlock Text="{Binding AudioInspection.FileName}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding AudioInspection.FilePath}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
               <Separator/>
