@@ -123,6 +123,100 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             dailyActivity, topTracks, topArtists);
     }
 
+    public async Task<WrappedSnapshot> GetWrappedAsync(DateTimeOffset startUtc, DateTimeOffset endUtcExclusive,
+        int topLimit = 5, CancellationToken cancellationToken = default)
+    {
+        if (startUtc >= endUtcExclusive) throw new ArgumentException("The period end must be after its start.", nameof(endUtcExclusive));
+        if (topLimit is < 1 or > 50) throw new ArgumentOutOfRangeException(nameof(topLimit));
+
+        startUtc = startUtc.ToUniversalTime();
+        endUtcExclusive = endUtcExclusive.ToUniversalTime();
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var entries = await db.ListeningHistory
+            .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {startUtc} AND \"PlayedAtUtc\" < {endUtcExclusive}")
+            .Include(entry => entry.Track)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var validEntries = entries.Where(entry => entry.Track is not null).ToList();
+        var trackGroups = validEntries.GroupBy(entry => entry.TrackId).ToList();
+        var topTracks = trackGroups
+            .Select(group => new TrackListeningStat(group.First().Track!, group.Count(),
+                group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
+            .OrderByDescending(item => item.PlayCount)
+            .ThenByDescending(item => item.ListenedMilliseconds)
+            .ThenBy(item => item.Track.Title, StringComparer.OrdinalIgnoreCase)
+            .Take(topLimit)
+            .ToList();
+
+        var artistGroups = validEntries.GroupBy(entry => Normalize(entry.Track!.Artist), StringComparer.OrdinalIgnoreCase);
+        var topArtists = artistGroups
+            .Select(group => new ArtistListeningStat(
+                string.IsNullOrWhiteSpace(group.First().Track!.Artist) ? "Unknown Artist" : group.First().Track!.Artist.Trim(),
+                group.Count(), group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
+            .OrderByDescending(item => item.PlayCount)
+            .ThenByDescending(item => item.ListenedMilliseconds)
+            .Take(topLimit)
+            .ToList();
+
+        var albumGroups = validEntries.GroupBy(entry =>
+            $"{Normalize(entry.Track!.Artist)}\\u001f{Normalize(entry.Track.Album)}", StringComparer.OrdinalIgnoreCase);
+        var topAlbums = albumGroups
+            .Select(group =>
+            {
+                var track = group.First().Track!;
+                return new AlbumListeningStat(
+                    string.IsNullOrWhiteSpace(track.Album) ? "Unknown Album" : track.Album.Trim(),
+                    string.IsNullOrWhiteSpace(track.Artist) ? "Unknown Artist" : track.Artist.Trim(),
+                    group.Count(), group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)));
+            })
+            .OrderByDescending(item => item.PlayCount)
+            .ThenByDescending(item => item.ListenedMilliseconds)
+            .Take(topLimit)
+            .ToList();
+
+        var topGenres = validEntries
+            .Select(entry => new { Genre = entry.Track!.Genre?.Trim(), entry.ListenedMilliseconds })
+            .Where(item => !string.IsNullOrWhiteSpace(item.Genre))
+            .GroupBy(item => item.Genre!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new GenreListeningStat(group.First().Genre!, group.Count()))
+            .OrderByDescending(item => item.PlayCount)
+            .Take(topLimit)
+            .ToList();
+
+        var dailyGroups = validEntries
+            .GroupBy(entry => DateOnly.FromDateTime(entry.PlayedAtUtc.ToLocalTime().DateTime))
+            .Select(group => new { Date = group.Key, Count = group.Count() })
+            .OrderByDescending(item => item.Count)
+            .ThenBy(item => item.Date)
+            .ToList();
+
+        var peakHour = validEntries.Count == 0 ? (int?)null : validEntries
+            .GroupBy(entry => entry.PlayedAtUtc.ToLocalTime().Hour)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key)
+            .First().Key;
+
+        var startLocal = TimeZoneInfo.ConvertTime(startUtc, TimeZoneInfo.Local).Date;
+        var endLocalInclusive = TimeZoneInfo.ConvertTime(endUtcExclusive.AddTicks(-1), TimeZoneInfo.Local).Date;
+
+        return new WrappedSnapshot(
+            DateOnly.FromDateTime(startLocal),
+            DateOnly.FromDateTime(endLocalInclusive),
+            validEntries.Count,
+            trackGroups.Count,
+            validEntries.Select(entry => Normalize(entry.Track!.Artist))
+                .Where(artist => artist.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            validEntries.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)),
+            validEntries.Count(entry => entry.Completed),
+            dailyGroups.Count == 0 ? null : dailyGroups[0].Date,
+            peakHour,
+            topTracks, topArtists, topAlbums, topGenres);
+    }
+
+    private static string Normalize(string? value) => value?.Trim() ?? string.Empty;
+
     public async Task<PersistedPlayerState> GetPlayerStateAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
