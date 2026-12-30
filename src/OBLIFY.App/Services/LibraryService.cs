@@ -8,12 +8,16 @@ namespace OBLIFY.App.Services;
 
 public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Failed);
 
-/// <summary>Persists scanned tracks and exposes library queries to the application layer.</summary>
+/// <summary>Persists scanned tracks and registered library source folders.</summary>
 public sealed class LibraryService(
     IDbContextFactory<OblifyDbContext> dbContextFactory,
     AudioFileScanner scanner,
     ILogger<LibraryService> logger)
 {
+    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
     public async Task<IReadOnlyList<Track>> GetTracksAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -22,28 +26,58 @@ public sealed class LibraryService(
             .ThenBy(track => track.Title).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<LibraryFolder>> GetFoldersAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await db.LibraryFolders.AsNoTracking()
+            .OrderBy(folder => folder.DisplayName).ToListAsync(cancellationToken);
+    }
+
+    public async Task RemoveFolderAsync(Guid folderId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var folder = await db.LibraryFolders.FindAsync([folderId], cancellationToken);
+        if (folder is null) return;
+
+        // Removing a source never deletes audio files or existing track records.
+        db.LibraryFolders.Remove(folder);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<LibraryScanResult> ScanFolderAsync(
         string folderPath,
         IProgress<(int Completed, int Total, string CurrentFile)>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(folderPath))
+            throw new ArgumentException("A folder path is required.", nameof(folderPath));
+
+        var normalizedPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath));
         var dataDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OBLIFY");
         var artworkDirectory = Path.Combine(dataDirectory, "Artwork");
 
-        var scanResult = await scanner.ScanFolderAsync(folderPath, artworkDirectory, progress, cancellationToken);
+        var scanResult = await scanner.ScanFolderAsync(normalizedPath, artworkDirectory, progress, cancellationToken);
         var scannedTracks = scanResult.Tracks;
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var folder = await db.LibraryFolders
+            .FirstOrDefaultAsync(item => item.Path == normalizedPath, cancellationToken);
+        if (folder is null)
+        {
+            folder = new LibraryFolder
+            {
+                Path = normalizedPath,
+                DisplayName = Path.GetFileName(normalizedPath) is { Length: > 0 } name
+                    ? name : normalizedPath
+            };
+            db.LibraryFolders.Add(folder);
+        }
+
         var existing = await db.Tracks.ToListAsync(cancellationToken);
-        // Windows paths are case-insensitive; Unix-like paths are case-sensitive.
-        // Using the host filesystem semantics prevents distinct Linux/macOS paths
-        // (for example, "Music/Track.flac" and "Music/track.flac") from colliding.
-        var pathComparer = OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
         var existingByPath = existing
-            .GroupBy(track => track.FilePath, pathComparer)
-            .ToDictionary(group => group.Key, group => group.First(), pathComparer);
+            .GroupBy(track => track.FilePath, PathComparer)
+            .ToDictionary(group => group.Key, group => group.First(), PathComparer);
         var added = 0;
         var updated = 0;
 
@@ -52,7 +86,8 @@ public sealed class LibraryService(
             cancellationToken.ThrowIfCancellationRequested();
             if (existingByPath.TryGetValue(scanned.FilePath, out var current))
             {
-                db.Entry(current).CurrentValues.SetValues(scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
+                db.Entry(current).CurrentValues.SetValues(
+                    scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
                 updated++;
             }
             else
@@ -63,9 +98,12 @@ public sealed class LibraryService(
             }
         }
 
+        // Keep a timestamp for future incremental-sync and stale-file detection.
+        db.Entry(folder).Property(item => item.LastScannedUtc).CurrentValue = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated, {Failed} skipped.",
-            folderPath, scannedTracks.Count, added, updated, scanResult.Failed);
+        logger.LogInformation(
+            "Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated, {Failed} skipped.",
+            normalizedPath, scannedTracks.Count, added, updated, scanResult.Failed);
 
         return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed);
     }
