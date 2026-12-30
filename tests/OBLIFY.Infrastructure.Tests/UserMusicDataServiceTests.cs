@@ -83,7 +83,7 @@ public sealed class UserMusicDataServiceTests
 
             Assert.True(File.Exists(backupPath));
             await using (var backup = new SqliteConnection(
-                new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly }.ToString()))
+                new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 await backup.OpenAsync();
                 await using var command = backup.CreateCommand();
