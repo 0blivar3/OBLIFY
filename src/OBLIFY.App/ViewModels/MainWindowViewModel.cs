@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OBLIFY.App.Services;
@@ -291,6 +292,14 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (IsCheckingForUpdates || IsDownloadingUpdate)
             return;
+
+        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+        {
+            UpdateStatus = "In-app updates are currently available for Windows x64 only.";
+            HasUpdateAvailable = false;
+            _availableUpdate = null;
+            return;
+        }
 
         IsCheckingForUpdates = true;
         HasUpdateAvailable = false;
