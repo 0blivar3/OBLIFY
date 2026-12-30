@@ -56,7 +56,7 @@ public sealed class LibraryServiceTests
             await db.SaveChangesAsync();
         }
 
-        var factory = new TestDbContextFactory(database._options);
+        var factory = new TestDbContextFactory(database.Options);
         var userData = new UserMusicDataService(factory);
         var playlists = new PlaylistService(factory);
         var playlist = await playlists.CreatePlaylistAsync("Archived playlist");
@@ -165,6 +165,7 @@ public sealed class LibraryServiceTests
     {
         private readonly SqliteConnection _connection = new("Data Source=:memory:");
         private readonly DbContextOptions<OblifyDbContext> _options;
+        public DbContextOptions<OblifyDbContext> Options => _options;
 
         public TestDatabase()
         {
