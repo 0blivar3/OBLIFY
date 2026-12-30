@@ -83,6 +83,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _applicationVersion = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
     [ObservableProperty] private string _updateStatus = "Check GitHub for the latest OBLIFY release.";
     [ObservableProperty] private string _discordRpcStatus = "Discord Rich Presence is not configured.";
+    [ObservableProperty] private bool _isDiscordRpcEnabled = true;
+    [ObservableProperty] private bool _isDiscordRpcConfigured;
     [ObservableProperty] private string _latestUpdateVersion = string.Empty;
     [ObservableProperty] private bool _isCheckingForUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
@@ -184,6 +186,9 @@ public partial class MainWindowViewModel : ObservableObject
         _updateService = updateService;
         _discordPresenceService = discordPresenceService;
         DiscordRpcStatus = _discordPresenceService.Status;
+        IsDiscordRpcConfigured = _discordPresenceService.IsConfigured;
+        _playbackController.PlaybackPositionChanged += OnPlaybackTimingChanged;
+        _playbackController.PlaybackDurationChanged += OnPlaybackTimingChanged;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -1624,8 +1629,17 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnCurrentTrackChanged(Track? value) => UpdateDiscordPresence();
     partial void OnIsPlayingChanged(bool value) => UpdateDiscordPresence();
+    partial void OnIsDiscordRpcEnabledChanged(bool value)
+    {
+        _discordPresenceService.SetEnabled(value);
+        UpdateDiscordPresence();
+    }
 
-    private void UpdateDiscordPresence() => _discordPresenceService.Update(CurrentTrack, IsPlaying);
+    private void OnPlaybackTimingChanged() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(UpdateDiscordPresence);
+
+    private void UpdateDiscordPresence() => _discordPresenceService.Update(
+        CurrentTrack, IsPlaying, _playbackController.Position, _playbackController.Duration);
 
     private void OnPlaybackCurrentTrackChanged(Track? track) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
