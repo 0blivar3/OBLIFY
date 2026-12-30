@@ -16,6 +16,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly PlaylistService _playlistService;
     private readonly UserMusicDataService _userMusicDataService;
     private readonly WrappedExportService _wrappedExportService;
+    private readonly DatabaseBackupService _databaseBackupService;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
@@ -51,6 +52,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isHistorySection;
     [ObservableProperty] private bool _isStatisticsSection;
     [ObservableProperty] private bool _isWrappedSection;
+    [ObservableProperty] private bool _isSettingsSection;
+    [ObservableProperty] private bool _isCreatingBackup;
+    [ObservableProperty] private string _backupStatus = "Your listening data is stored locally on this device.";
     [ObservableProperty] private bool _isMonthlyWrapped = true;
     [ObservableProperty] private int _wrappedPeriodOffset;
     [ObservableProperty] private bool _canGoToNextWrappedPeriod;
@@ -96,13 +100,14 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
         _playlistService = playlistService;
         _userMusicDataService = userMusicDataService;
         _wrappedExportService = wrappedExportService;
+        _databaseBackupService = databaseBackupService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -185,6 +190,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsHistorySection = value == "Listening History";
         IsStatisticsSection = value == "Statistics";
         IsWrappedSection = value == "OBLIFY Wrapped";
+        IsSettingsSection = value == "Settings";
         if (IsHistorySection) _ = LoadHistoryPageAsync();
         if (IsStatisticsSection) _ = LoadStatisticsAsync();
         if (IsWrappedSection) _ = LoadWrappedAsync();
@@ -542,6 +548,27 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private async Task RefreshListeningHistoryAsync() => await LoadUserMusicDataAsync();
+
+    [RelayCommand]
+    private async Task CreateDatabaseBackupAsync()
+    {
+        if (IsCreatingBackup) return;
+        IsCreatingBackup = true;
+        BackupStatus = "Creating a consistent database backup…";
+        try
+        {
+            var path = await _databaseBackupService.CreateBackupAsync();
+            BackupStatus = $"Backup created and verified: {path}";
+        }
+        catch (Exception exception)
+        {
+            BackupStatus = $"Backup failed: {exception.Message}";
+        }
+        finally
+        {
+            IsCreatingBackup = false;
+        }
+    }
 
     [RelayCommand]
     private void Navigate(string section)
