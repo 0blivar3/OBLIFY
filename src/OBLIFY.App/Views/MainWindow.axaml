@@ -416,6 +416,16 @@
               <Button Content="Create database backup" Command="{Binding CreateDatabaseBackupCommand}"
                       IsEnabled="{Binding !IsCreatingBackup}" HorizontalAlignment="Left" Padding="16,9"/>
               <TextBlock Text="{Binding BackupStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <Separator/>
+              <TextBlock Text="RESTORE A BACKUP" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="Restoring replaces the current library, playlists, favorites, history and player state. A safety backup of the current database is created automatically first."
+                         TextWrapping="Wrap"/>
+              <CheckBox Content="I understand that the current local database will be replaced"
+                        IsChecked="{Binding IsRestoreConfirmed}"/>
+              <Button Content="Choose backup and restore…" Click="RestoreBackup_Click"
+                      IsEnabled="{Binding IsRestoreConfirmed}" HorizontalAlignment="Left" Padding="16,9"/>
+              <TextBlock Text="Only restore backups created by OBLIFY. The selected file is integrity-checked before use."
+                         FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
               <TextBlock Text="Backups are saved to Documents/OBLIFY/Backups. The backup is checked for SQLite integrity before it is kept."
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
