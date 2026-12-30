@@ -127,7 +127,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <Border Padding="8,9" CornerRadius="6">
-                    <Grid ColumnDefinitions="38,*,*,Auto,Auto,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="38,*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                       <Border Width="38" Height="38" Background="#303030" CornerRadius="4" ClipToBounds="True">
                         <Grid>
                           <TextBlock Text="♫" FontSize="18" Foreground="{DynamicResource OblifyAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -140,8 +140,9 @@
                       </StackPanel>
                       <TextBlock Grid.Column="2" Text="{Binding Album}" Foreground="#B8B8B8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="3" Text="{Binding Duration}" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-                      <Button Grid.Column="4" Content="Queue" Padding="10,5" Command="{Binding $parent[Window].DataContext.AddToQueueCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="5" Content="Play" Padding="12,5" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="4" Content="♥" Padding="8,5" ToolTip.Tip="Toggle liked song" Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="5" Content="Queue" Padding="10,5" Command="{Binding $parent[Window].DataContext.AddToQueueCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="6" Content="Play" Padding="12,5" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -186,6 +187,36 @@
                   <Button Grid.Column="2" Content="↓" Padding="5,2" Command="{Binding $parent[Window].DataContext.MoveQueueTrackDownCommand}" CommandParameter="{Binding}"/>
                   <Button Grid.Column="3" Content="×" Padding="5,2" Command="{Binding $parent[Window].DataContext.RemoveQueueTrackCommand}" CommandParameter="{Binding}"/>
               </Grid>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <Separator Margin="0,12"/>
+        <TextBlock Text="LIKED SONGS" FontSize="12" Foreground="#A7A7A7"/>
+        <ScrollViewer MaxHeight="130">
+          <ItemsControl ItemsSource="{Binding FavoriteTracks}">
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="▶" Padding="6,2" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
+              </Grid>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <Separator Margin="0,8"/>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="RECENTLY PLAYED" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="↻" Padding="5,2" Command="{Binding RefreshListeningHistoryCommand}"/>
+        </Grid>
+        <ScrollViewer MaxHeight="150">
+          <ItemsControl ItemsSource="{Binding ListeningHistory}">
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <StackPanel Margin="0,3" Spacing="1">
+                <TextBlock Text="{Binding Track.Title, FallbackValue='Unavailable track'}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding PlayedAtUtc, StringFormat={}{0:yyyy-MM-dd HH:mm}}" FontSize="10" Foreground="#888888"/>
+              </StackPanel>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
