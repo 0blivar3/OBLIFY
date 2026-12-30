@@ -42,6 +42,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
         playlistTrack.HasIndex(x => x.TrackId);
         playlistTrack.Ignore(x => x.Track);
+        playlistTrack.Ignore(x => x.DisplayTrack);
 
         var history = modelBuilder.Entity<ListeningHistoryEntry>();
         history.HasKey(x => x.Id);
@@ -52,6 +53,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         var favorite = modelBuilder.Entity<TrackFavorite>();
         favorite.HasKey(x => x.TrackId);
         favorite.Ignore(x => x.Track);
+        favorite.Ignore(x => x.DisplayTrack);
 
         var playerState = modelBuilder.Entity<PersistedPlayerState>();
         playerState.HasKey(x => x.Id);
