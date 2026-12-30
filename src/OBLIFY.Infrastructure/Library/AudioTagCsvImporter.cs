@@ -4,6 +4,7 @@ using System.Text;
 namespace OBLIFY.Infrastructure.Library;
 
 public sealed record AudioTagCsvRow(int RowNumber, string FilePath, AudioTagChanges Changes);
+public sealed record AudioTagCsvPreviewRow(int RowNumber, AudioTagEditPreview Preview);
 
 /// <summary>Imports explicit per-file tag changes from a UTF-8 RFC-4180-style CSV.</summary>
 public sealed class AudioTagCsvImporter
