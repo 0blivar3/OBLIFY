@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-windows:
+    name: Publish Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore OBLIFY.slnx
+      - name: Build and test
+        run: |
+          dotnet build OBLIFY.slnx --configuration Release --no-restore
+          dotnet test OBLIFY.slnx --configuration Release --no-build
+      - name: Publish self-contained application
+        run: dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/OBLIFY-win-x64/* -DestinationPath artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip
