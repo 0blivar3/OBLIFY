@@ -137,4 +137,57 @@ public sealed class PlaybackQueueTests
         Assert.Null(queue.Previous());
         Assert.Null(queue.AdvanceOnEnd());
     }
+    [Fact]
+    public void RemoveAt_AdjustsCurrentIndexAndKeepsCurrentTrack()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three") };
+        var queue = new PlaybackQueue();
+        queue.Replace(tracks, startIndex: 2);
+
+        queue.RemoveAt(0);
+
+        Assert.Same(tracks[2], queue.Current);
+        Assert.Equal(1, queue.CurrentIndex);
+    }
+
+    [Fact]
+    public void RemoveAtCurrent_SelectsTheNextAvailableTrack()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three") };
+        var queue = new PlaybackQueue();
+        queue.Replace(tracks, startIndex: 1);
+
+        queue.RemoveAt(1);
+
+        Assert.Same(tracks[2], queue.Current);
+        Assert.Equal(1, queue.CurrentIndex);
+    }
+
+    [Fact]
+    public void Move_PreservesCurrentTrackIdentity()
+    {
+        var tracks = new[] { CreateTrack("one"), CreateTrack("two"), CreateTrack("three"), CreateTrack("four") };
+        var queue = new PlaybackQueue();
+        queue.Replace(tracks, startIndex: 2);
+
+        Assert.True(queue.Move(0, 3));
+
+        Assert.Same(tracks[2], queue.Current);
+        Assert.Equal(1, queue.CurrentIndex);
+        Assert.Equal(new[] { tracks[1], tracks[2], tracks[3], tracks[0] }, queue.Tracks);
+    }
+
+    [Fact]
+    public void Clear_ResetsQueueAndCurrentIndex()
+    {
+        var queue = new PlaybackQueue();
+        queue.Replace([CreateTrack("one")]);
+
+        queue.Clear();
+
+        Assert.Empty(queue.Tracks);
+        Assert.Null(queue.Current);
+        Assert.Equal(-1, queue.CurrentIndex);
+    }
+
 }
