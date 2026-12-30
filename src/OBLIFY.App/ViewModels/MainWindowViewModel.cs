@@ -62,6 +62,7 @@ public partial class MainWindowViewModel : ObservableObject
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
+        _playbackController.ListeningHistoryChanged += OnListeningHistoryChanged;
         _ = InitializeLibraryAsync();
     }
 
@@ -71,8 +72,39 @@ public partial class MainWindowViewModel : ObservableObject
         await LoadLibraryFoldersAsync();
         await LoadPlaylistsAsync();
         await LoadUserMusicDataAsync();
+        await RestorePlayerStateAsync();
         RefreshQueue();
     }
+
+    private async Task RestorePlayerStateAsync()
+    {
+        try
+        {
+            var state = await _userMusicDataService.GetPlayerStateAsync();
+            var savedIds = UserMusicDataService.DeserializeQueueIds(state.QueueTrackIdsJson);
+            if (savedIds.Count == 0 && state.CurrentTrackId is null) return;
+
+            // Load the complete library, not just the currently visible page.
+            var availableTracks = await _libraryService.GetTracksForQueueAsync(string.Empty);
+            await _playbackController.RestoreStateAsync(availableTracks, state);
+            VolumePercent = Math.Clamp(state.VolumePercent, 0, 100);
+            IsShuffleEnabled = state.ShuffleEnabled;
+            RepeatMode = Enum.IsDefined(typeof(PlaybackRepeatMode), state.RepeatMode)
+                ? (PlaybackRepeatMode)state.RepeatMode : PlaybackRepeatMode.Off;
+            LibraryStatus = _playbackController.Queue.Current is null
+                ? "Previous playback session could not be fully restored."
+                : $"Restored queue · {_playbackController.Queue.Tracks.Count} tracks. Press Play to resume.";
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not restore previous playback session: {exception.Message}";
+        }
+    }
+
+    private void OnListeningHistoryChanged() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = LoadUserMusicDataAsync());
+
+    public Task SavePlayerStateAsync() => _playbackController.SaveStateAsync();
 
     private async Task LoadUserMusicDataAsync()
     {
