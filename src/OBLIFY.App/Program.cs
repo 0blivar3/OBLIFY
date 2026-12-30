@@ -35,6 +35,7 @@ internal static class Program
                 services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromMinutes(5) });
                 services.AddSingleton<UpdateService>();
                 services.AddSingleton<DiscordPresenceService>();
+                services.AddSingleton<AudioOutputPreferences>();
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<PlaybackQueue>();
                 services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
