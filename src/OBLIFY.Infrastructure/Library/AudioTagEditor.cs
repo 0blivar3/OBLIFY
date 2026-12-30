@@ -36,7 +36,9 @@ public sealed record AudioTagEditPreview(
     uint CurrentDiscNumber,
     uint? NewDiscNumber,
     uint CurrentBpm,
-    uint? NewBpm);
+    uint? NewBpm,
+    long SourceLength,
+    long SourceLastWriteUtcTicks);
 
 /// <summary>
 /// Previews and explicitly applies tag edits. A byte-for-byte backup is created
@@ -60,8 +62,14 @@ public sealed class AudioTagEditor
         if (!File.Exists(fullPath))
             throw new FileNotFoundException("The audio file no longer exists.", fullPath);
 
+        var sourceInfo = new FileInfo(fullPath);
+        var sourceLength = sourceInfo.Length;
+        var sourceLastWriteUtcTicks = sourceInfo.LastWriteTimeUtc.Ticks;
         using var file = TagLib.File.Create(fullPath);
         var tag = file.Tag;
+        var afterRead = new FileInfo(fullPath);
+        if (afterRead.Length != sourceLength || afterRead.LastWriteTimeUtc.Ticks != sourceLastWriteUtcTicks)
+            throw new IOException("Audio file changed while its tag preview was being read.");
         return new AudioTagEditPreview(
             fullPath,
             tag.Title,
@@ -83,7 +91,9 @@ public sealed class AudioTagEditor
             tag.Disc,
             changes.DiscNumber,
             tag.BeatsPerMinute,
-            changes.BeatsPerMinute);
+            changes.BeatsPerMinute,
+            sourceLength,
+            sourceLastWriteUtcTicks);
     }
 
     public IReadOnlyList<AudioTagEditPreview> PreviewBatch(
@@ -91,6 +101,26 @@ public sealed class AudioTagEditor
     {
         ArgumentNullException.ThrowIfNull(filePaths);
         return filePaths.Select(path => Preview(path, changes)).ToArray();
+    }
+
+    public Task<IReadOnlyList<string>> ApplyBatchAsync(
+        IEnumerable<AudioTagEditPreview> previews,
+        AudioTagChanges changes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(previews);
+        var reviewed = previews.ToArray();
+        foreach (var preview in reviewed)
+            EnsurePreviewIsCurrent(preview);
+        return ApplyBatchAsync(reviewed.Select(preview => preview.FilePath), changes, cancellationToken);
+    }
+
+    private static void EnsurePreviewIsCurrent(AudioTagEditPreview preview)
+    {
+        var info = new FileInfo(preview.FilePath);
+        if (!info.Exists || info.Length != preview.SourceLength ||
+            info.LastWriteTimeUtc.Ticks != preview.SourceLastWriteUtcTicks)
+            throw new InvalidOperationException($"'{preview.FilePath}' changed after preview. Create a new preview before applying tags.");
     }
 
     public async Task<IReadOnlyList<string>> ApplyBatchAsync(
@@ -141,6 +171,28 @@ public sealed class AudioTagEditor
                 throw new IOException("Batch tag editing failed and at least one file could not be restored from its backup.", new AggregateException(batchException, rollbackException));
             throw;
         }
+    }
+
+    public Task<IReadOnlyList<string>> ApplyCsvBatchAsync(
+        IEnumerable<AudioTagCsvRow> rows,
+        IEnumerable<AudioTagCsvPreviewRow> previews,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(previews);
+        var edits = rows.ToArray();
+        var reviewed = previews.ToArray();
+        if (edits.Length != reviewed.Length)
+            throw new InvalidOperationException("The CSV rows no longer match the reviewed preview.");
+        for (var index = 0; index < edits.Length; index++)
+        {
+            if (edits[index].RowNumber != reviewed[index].RowNumber ||
+                !string.Equals(Path.GetFullPath(edits[index].FilePath), Path.GetFullPath(reviewed[index].Preview.FilePath),
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                throw new InvalidOperationException("The CSV rows no longer match the reviewed preview.");
+            EnsurePreviewIsCurrent(reviewed[index].Preview);
+        }
+        return ApplyCsvBatchAsync(edits, cancellationToken);
     }
 
     public async Task<IReadOnlyList<string>> ApplyCsvBatchAsync(
