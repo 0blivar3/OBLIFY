@@ -40,6 +40,7 @@ internal static class Program
                 services.AddSingleton<PlaylistService>();
                 services.AddSingleton<UserMusicDataService>();
                 services.AddSingleton<WrappedExportService>();
+                services.AddSingleton<DatabaseBackupService>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
