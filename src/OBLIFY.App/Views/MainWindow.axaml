@@ -716,6 +716,26 @@
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="APPLICATION UPDATES" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+                  <TextBlock Text="{Binding ApplicationVersion, StringFormat=Installed version · {0}}" FontSize="12" Foreground="#B8B8B8"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}"
+                        IsEnabled="{Binding !IsCheckingForUpdates}" VerticalAlignment="Center"/>
+              </Grid>
+              <TextBlock Text="{Binding UpdateStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <Button Content="{Binding LatestUpdateVersion, StringFormat=Download and install {0}}"
+                      Command="{Binding DownloadAndInstallUpdateCommand}"
+                      IsVisible="{Binding HasUpdateAvailable}"
+                      IsEnabled="{Binding !IsDownloadingUpdate}"
+                      HorizontalAlignment="Left" Padding="16,9"/>
+              <TextBlock Text="Updates are downloaded only from the official OBLIFY GitHub releases. The installer is checked against its published SHA-256 checksum before it is launched. Your library and settings remain in Local AppData."
+                         FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
     </Grid>
