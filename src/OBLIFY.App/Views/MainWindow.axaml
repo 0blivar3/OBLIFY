@@ -674,9 +674,10 @@
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="10">
               <TextBlock Text="DISCORD RICH PRESENCE" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
-              <TextBlock Text="Show the currently playing track, artist and album in your Discord profile." TextWrapping="Wrap"/>
+              <TextBlock Text="Show the currently playing track, artist and album in your Discord profile, including the remaining-time indicator." TextWrapping="Wrap"/>
+              <CheckBox Content="Enable Discord Rich Presence" IsChecked="{Binding IsDiscordRpcEnabled}" IsEnabled="{Binding IsDiscordRpcConfigured}"/>
               <TextBlock Text="{Binding DiscordRpcStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <TextBlock Text="To enable it, create an OBLIFY application in the Discord Developer Portal, copy its Application ID, then set the OBLIFY_DISCORD_CLIENT_ID environment variable and restart OBLIFY." FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+              <TextBlock Text="To enable it, create an OBLIFY application in the Discord Developer Portal, copy its Application ID, then set OBLIFY_DISCORD_CLIENT_ID and restart OBLIFY. Optional: set OBLIFY_DISCORD_LARGE_IMAGE_KEY to the name of an image asset uploaded to your Discord application." FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
