@@ -712,6 +712,17 @@
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{loc:Loc Key=audio_quality_mode, Fallback='AUDIO QUALITY MODE'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=exclusive_audio_mode, Fallback='WASAPI Exclusive — direct output without the Windows system mixer.'}"
+                         IsVisible="{Binding IsExclusiveAudioOutput}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{loc:Loc Key=exclusive_audio_explain, Fallback='On Windows, OBLIFY uses WASAPI exclusive mode. Software volume is fixed at 100% to avoid changing the signal. Adjust volume on your DAC, amplifier or output device. Native sample-rate and bit-depth support depends on the decoder, driver and audio device; absolute Bit-Perfect guarantees for every file are not possible.'}"
+                         IsVisible="{Binding IsExclusiveAudioOutput}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+              <TextBlock Text="{loc:Loc Key=shared_audio_mode, Fallback='The platform audio output is in use. The OS or driver may mix streams or convert the audio format.'}"
+                         IsVisible="{Binding !IsExclusiveAudioOutput}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="12">
               <TextBlock Text="{loc:Loc Key=audio_output, Fallback='AUDIO OUTPUT'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
               <TextBlock Text="{loc:Loc Key=choose_audio_output, Fallback='Choose where OBLIFY sends audio. The system default is recommended unless you need a specific device.'}"
@@ -858,7 +869,7 @@
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="{loc:Loc Key=volume, Fallback='Volume'}" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-          <Slider Width="110" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" ValueChanged="VolumeSlider_ValueChanged"/>
+          <Slider Width="110" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" ValueChanged="VolumeSlider_ValueChanged" IsEnabled="{Binding !IsExclusiveAudioOutput}" ToolTip.Tip="{loc:Loc Key=hardware_volume_note, Fallback='Adjust volume on the output device.'}"/>
           <TextBlock Text="{Binding VolumePercent, StringFormat={}{0:0}%}" VerticalAlignment="Center"/>
         </StackPanel>
       </Grid>
