@@ -41,6 +41,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         playlistTrack.HasKey(x => new { x.PlaylistId, x.TrackId });
         playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
         playlistTrack.HasIndex(x => x.TrackId);
+        playlistTrack.HasIndex(x => x.TrackFilePath);
         playlistTrack.Ignore(x => x.Track);
         playlistTrack.Ignore(x => x.DisplayTrack);
 
@@ -48,10 +49,12 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         history.HasKey(x => x.Id);
         history.HasIndex(x => x.PlayedAtUtc);
         history.HasIndex(x => new { x.TrackId, x.PlayedAtUtc });
+        history.HasIndex(x => x.TrackFilePath);
         history.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.SetNull);
 
         var favorite = modelBuilder.Entity<TrackFavorite>();
         favorite.HasKey(x => x.TrackId);
+        favorite.HasIndex(x => x.TrackFilePath);
         favorite.Ignore(x => x.Track);
         favorite.Ignore(x => x.DisplayTrack);
 
