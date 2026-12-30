@@ -130,7 +130,11 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            await _playbackController.PlayQueueAsync(FilteredTracks, FilteredTracks.IndexOf(track));
+            // Pagination must not truncate the playback queue at the current page boundary.
+            var queue = await _libraryService.GetTracksForQueueAsync(SearchText);
+            var queueIndex = queue.ToList().FindIndex(item => item.Id == track.Id);
+            if (queueIndex < 0) return;
+            await _playbackController.PlayQueueAsync(queue, queueIndex);
             IsPlaying = true;
         }
         catch (Exception exception)
