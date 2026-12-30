@@ -23,10 +23,8 @@ public sealed partial class PreserveFavoritesAndPlaylists
                 b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackGenre").HasColumnType("TEXT");
-b.Property<string>("TrackFilePath").HasColumnType("TEXT");
                 b.HasKey("Id");
                 b.HasIndex("PlayedAtUtc");
-b.HasIndex("TrackFilePath");
                 b.HasIndex("TrackId", "PlayedAtUtc");
                 b.ToTable("ListeningHistory");
             });
@@ -54,9 +52,7 @@ b.HasIndex("TrackFilePath");
                 b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackGenre").HasColumnType("TEXT");
-b.Property<string>("TrackFilePath").HasColumnType("TEXT");
                 b.HasKey("TrackId");
-b.HasIndex("TrackFilePath");
                 b.ToTable("TrackFavorites");
             });
     
@@ -94,11 +90,9 @@ b.HasIndex("TrackFilePath");
                 b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
                 b.Property<string>("TrackGenre").HasColumnType("TEXT");
-b.Property<string>("TrackFilePath").HasColumnType("TEXT");
                 b.HasKey("PlaylistId", "TrackId");
                 b.HasIndex("PlaylistId", "Position").IsUnique();
             b.HasIndex("TrackId");
-b.HasIndex("TrackFilePath");
                 b.ToTable("PlaylistTracks");
             });
     
