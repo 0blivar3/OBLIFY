@@ -33,7 +33,7 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("OBLIFY.Core.Models.PersistedPlayerState", b =>
         {
-            b.Property<int>("Id").HasColumnType("INTEGER");
+            b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
             b.Property<Guid?>("CurrentTrackId").HasColumnType("TEXT");
             b.Property<int>("CurrentQueueIndex").HasColumnType("INTEGER");
             b.Property<double>("VolumePercent").HasColumnType("REAL");
@@ -94,6 +94,7 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.Property<string>("TrackGenre").HasColumnType("TEXT");
             b.HasKey("PlaylistId", "TrackId");
             b.HasIndex("PlaylistId", "Position").IsUnique();
+            b.HasIndex("TrackId");
             b.ToTable("PlaylistTracks");
         });
 
