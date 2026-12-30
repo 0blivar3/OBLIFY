@@ -64,6 +64,39 @@ public sealed class UserMusicDataServiceTests
         Assert.Empty(UserMusicDataService.DeserializeQueueIds("{invalid"));
     }
 
+    [Fact]
+    public async Task StatisticsAggregatePlaysTracksArtistsAndDailyActivity()
+    {
+        await using var database = new TestDatabase();
+        var firstTrack = CreateTrack();
+        var secondTrack = CreateTrack() with
+        {
+            FilePath = "/music/second.flac",
+            Title = "Second",
+            Artist = "test artist"
+        };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.AddRange(firstTrack, secondTrack);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        var playedAt = DateTimeOffset.UtcNow.AddHours(-2);
+        await service.RecordPlayAsync(firstTrack.Id, playedAt, TimeSpan.FromMinutes(3), true);
+        await service.RecordPlayAsync(firstTrack.Id, playedAt.AddMinutes(10), TimeSpan.FromMinutes(2), false);
+        await service.RecordPlayAsync(secondTrack.Id, playedAt.AddMinutes(20), TimeSpan.FromMinutes(1), true);
+
+        var statistics = await service.GetStatisticsAsync();
+        Assert.Equal(3, statistics.TotalPlays);
+        Assert.Equal(2, statistics.UniqueTracks);
+        Assert.Equal(360_000, statistics.TotalListenedMilliseconds);
+        Assert.Equal(2, statistics.TopTracks[0].PlayCount);
+        Assert.Equal(3, statistics.TopArtists.Single().PlayCount);
+        Assert.Single(statistics.DailyActivity);
+        Assert.Equal(3, statistics.DailyActivity[0].PlayCount);
+    }
+
     private static Track CreateTrack() => new()
     {
         FilePath = "/music/favorite.flac",
