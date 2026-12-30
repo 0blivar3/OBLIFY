@@ -109,7 +109,9 @@ public sealed class PlaylistServiceTests
             .Options;
         await using (var db = new OblifyDbContext(options))
         {
-            var latestTargetModel = db.GetService<IMigrationsAssembly>().Migrations.Last().Value.TargetModel;
+            var migrationsAssembly = db.GetService<IMigrationsAssembly>();
+            var latestMigration = migrationsAssembly.CreateMigration(migrationsAssembly.Migrations.Last().Value, db.Database.ProviderName!);
+            var latestTargetModel = latestMigration.TargetModel;
             var differ = db.GetService<IMigrationsModelDiffer>();
             var differences = differ.GetDifferences(latestTargetModel.GetRelationalModel(), db.Model.GetRelationalModel());
             Assert.True(differences.Count == 0,
