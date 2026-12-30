@@ -42,7 +42,8 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
                 TrackTitle = track.Title,
                 TrackArtist = track.Artist,
                 TrackAlbum = track.Album,
-                TrackGenre = track.Genre
+                TrackGenre = track.Genre,
+                TrackFilePath = Path.GetFullPath(track.FilePath)
             });
         }
         else if (!isFavorite && favorite is not null)
@@ -74,6 +75,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             TrackArtist = track.Artist,
             TrackAlbum = track.Album,
             TrackGenre = track.Genre,
+            TrackFilePath = Path.GetFullPath(track.FilePath),
             PlayedAtUtc = playedAtUtc.ToUniversalTime(),
             ListenedMilliseconds = (long)Math.Min(listened.TotalMilliseconds, long.MaxValue),
             Completed = completed
