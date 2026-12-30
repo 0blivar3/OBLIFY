@@ -7,6 +7,7 @@ using OBLIFY.App.Localization;
 using OBLIFY.Core.Models;
 using OBLIFY.Core.Enums;
 using OBLIFY.Infrastructure.Library;
+using OBLIFY.Infrastructure.Audio;
 using OBLIFY.Infrastructure.Updates;
 
 namespace OBLIFY.App.ViewModels;
@@ -27,6 +28,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly AudioTagCsvImporter _audioTagCsvImporter;
     private readonly UpdateService _updateService;
     private readonly DiscordPresenceService _discordPresenceService;
+    private readonly AudioOutputPreferences _audioOutputPreferences;
     private AvailableUpdate? _availableUpdate;
     private IReadOnlyList<AudioTagCsvRow>? _pendingCsvTagRows;
     private CancellationTokenSource? _libraryAuditCancellation;
@@ -171,7 +173,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private Track? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _volumePercent = 100;
-    [ObservableProperty] private bool _isExclusiveAudioOutput = OperatingSystem.IsWindows();
+    [ObservableProperty] private bool _isExclusiveAudioOutput;
+    [ObservableProperty] private bool _useWasapiExclusiveOutput;
+    [ObservableProperty] private bool _audioOutputRestartRequired;
+    [ObservableProperty] private bool _isExclusiveAudioAvailable = OperatingSystem.IsWindows();
     [ObservableProperty] private double _playbackPositionSeconds;
     [ObservableProperty] private double _playbackDurationSeconds;
     [ObservableProperty] private string _playbackPositionLabel = "0:00";
@@ -181,7 +186,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter, UpdateService updateService, DiscordPresenceService discordPresenceService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter, UpdateService updateService, DiscordPresenceService discordPresenceService, AudioOutputPreferences audioOutputPreferences)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -195,6 +200,9 @@ public partial class MainWindowViewModel : ObservableObject
         _audioTagCsvImporter = audioTagCsvImporter;
         _updateService = updateService;
         _discordPresenceService = discordPresenceService;
+        _audioOutputPreferences = audioOutputPreferences;
+        IsExclusiveAudioOutput = OperatingSystem.IsWindows() && audioOutputPreferences.UseWasapiExclusive;
+        UseWasapiExclusiveOutput = audioOutputPreferences.UseWasapiExclusive;
         DiscordRpcStatus = _discordPresenceService.Status;
         IsDiscordRpcConfigured = _discordPresenceService.IsConfigured;
         _playbackController.PlaybackPositionChanged += OnPlaybackTimingChanged;
@@ -1665,6 +1673,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedLanguageChanged(string value) =>
         LocalizationService.Instance.SetLanguage(value);
+
+    partial void OnUseWasapiExclusiveOutputChanged(bool value)
+    {
+        _audioOutputPreferences.SetUseWasapiExclusive(value);
+        AudioOutputRestartRequired = value != IsExclusiveAudioOutput;
+    }
 
     private void OnPlaybackTimingChanged() =>
         Avalonia.Threading.Dispatcher.UIThread.Post(RefreshPlaybackTiming);
