@@ -204,13 +204,19 @@ public sealed class AudioTagEditor
         Directory.CreateDirectory(_backupDirectory);
         var pathHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(fullPath)));
         var backupPath = Path.Combine(_backupDirectory, $"{pathHash}-{DateTime.UtcNow:yyyyMMddHHmmssfff}.bak");
-        await using (var source = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                         1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan))
-        await using (var backup = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                         1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        try
         {
+            await using var source = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var backup = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan);
             await source.CopyToAsync(backup, cancellationToken).ConfigureAwait(false);
             await backup.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            if (File.Exists(backupPath)) File.Delete(backupPath);
+            throw;
         }
 
         try
