@@ -338,7 +338,7 @@ public partial class MainWindowViewModel : ObservableObject
             var installerPath = await _updateService.DownloadInstallerAsync(
                 _availableUpdate, updateDirectory);
             UpdateStatus = "Download verified. Starting the SHA-256-verified GitHub release installer…";
-            _ = UpdateService.StartInstaller(installerPath);
+            using var installerProcess = UpdateService.StartInstaller(installerPath);
             UpdateStatus = "Installer started. Follow its instructions to complete the update; your local library data is kept separately.";
         }
         catch (Exception exception)
