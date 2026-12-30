@@ -537,7 +537,7 @@ public partial class MainWindowViewModel : ObservableObject
                 throw new InvalidOperationException("The search results changed after the preview. Preview the batch again.");
 
             var editedPaths = TagEditPreviews.Select(preview => preview.FilePath).ToArray();
-            var backups = await _audioTagEditor.ApplyBatchAsync(editedPaths, _pendingBatchTagChanges!);
+            var backups = await _audioTagEditor.ApplyBatchAsync(TagEditPreviews.ToArray(), _pendingBatchTagChanges!);
             IsBatchTagEditConfirmed = false;
             _pendingBatchTagChanges = null;
             try
@@ -598,7 +598,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var editedPaths = _pendingCsvTagRows.Select(row => row.FilePath).ToArray();
             var count = _pendingCsvTagRows.Count;
-            await _audioTagEditor.ApplyCsvBatchAsync(_pendingCsvTagRows);
+            await _audioTagEditor.ApplyCsvBatchAsync(_pendingCsvTagRows, CsvTagPreviews.ToArray());
             _pendingCsvTagRows = null;
             IsCsvTagEditConfirmed = false;
             try
