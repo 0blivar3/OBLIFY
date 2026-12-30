@@ -91,6 +91,58 @@ public sealed class LibraryServiceTests
         Assert.Equal(Path.GetFullPath(audioPath), historyEntry.TrackFilePath);
     }
 
+    [Fact]
+    public async Task ScanFolder_PreservesTrackIdentityAndSavedReferencesWhenFileMoves()
+    {
+        using var folder = new TemporaryDirectory();
+        await using var database = new TestDatabase();
+        var oldDirectory = Directory.CreateDirectory(Path.Combine(folder.Path, "old")).FullName;
+        var newDirectory = Directory.CreateDirectory(Path.Combine(folder.Path, "new")).FullName;
+        var oldPath = Path.Combine(oldDirectory, "song.wav");
+        var newPath = Path.Combine(newDirectory, "song.wav");
+        await File.WriteAllBytesAsync(oldPath, CreateWaveFile());
+
+        var library = database.CreateLibraryService();
+        var initialScan = await library.ScanFolderAsync(folder.Path);
+        Assert.Equal(1, initialScan.Added);
+
+        var factory = new TestDbContextFactory(database.Options);
+        var userData = new UserMusicDataService(factory);
+        var playlists = new PlaylistService(factory);
+        var originalTrack = await library.GetTracksAsync();
+        var track = Assert.Single(originalTrack);
+        var playlist = await playlists.CreatePlaylistAsync("Moved track");
+        await userData.SetFavoriteAsync(track.Id, true);
+        await playlists.AddTracksAsync(playlist.Id, [track.Id]);
+        await userData.RecordPlayAsync(track.Id, DateTimeOffset.UtcNow.AddMinutes(-2),
+            TimeSpan.FromSeconds(30), completed: false);
+
+        File.Move(oldPath, newPath);
+        var result = await library.ScanFolderAsync(folder.Path);
+
+        Assert.True(result.IsComplete);
+        Assert.Equal(1, result.Moved);
+        Assert.Equal(0, result.Added);
+        Assert.Equal(0, result.Removed);
+
+        await using var verify = database.CreateDbContext();
+        var persistedTrack = await verify.Tracks.SingleAsync();
+        Assert.Equal(track.Id, persistedTrack.Id);
+        Assert.Equal(Path.GetFullPath(newPath), persistedTrack.FilePath);
+
+        var favorite = Assert.Single(await userData.GetFavoritesAsync());
+        Assert.Equal(track.Id, favorite.Id);
+        Assert.Equal(Path.GetFullPath(newPath), favorite.FilePath);
+
+        var playlistEntry = Assert.Single((await playlists.GetPlaylistAsync(playlist.Id))!.Entries);
+        Assert.Equal(track.Id, playlistEntry.TrackId);
+        Assert.Equal(Path.GetFullPath(newPath), playlistEntry.TrackFilePath);
+
+        var historyEntry = Assert.Single(await userData.GetHistoryAsync());
+        Assert.Equal(track.Id, historyEntry.TrackId);
+        Assert.Equal(Path.GetFullPath(newPath), historyEntry.TrackFilePath);
+    }
+
     private static byte[] CreateWaveFile()
     {
         const int sampleRate = 8000;
