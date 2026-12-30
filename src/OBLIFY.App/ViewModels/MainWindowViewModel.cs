@@ -334,18 +334,21 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task DownloadAndInstallUpdateAsync()
     {
-        if (_availableUpdate is null || IsDownloadingUpdate)
+        var update = _availableUpdate;
+        if (update is null || IsDownloadingUpdate)
             return;
 
         IsDownloadingUpdate = true;
         try
         {
-            UpdateStatus = $"Downloading OBLIFY {_availableUpdate.Version.ToString(3)}…";
+            UpdateStatus = $"Downloading OBLIFY {update.Version.ToString(3)}…";
             var updateDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "OBLIFY", "Updates");
+            var progress = new Progress<double>(value =>
+                UpdateStatus = $"Downloading OBLIFY {update.Version.ToString(3)}… {value:P0}");
             var installerPath = await _updateService.DownloadInstallerAsync(
-                _availableUpdate, updateDirectory);
+                update, updateDirectory, progress);
             UpdateStatus = "Download verified. Starting the SHA-256-verified GitHub release installer…";
             using var installerProcess = UpdateService.StartInstaller(installerPath);
             UpdateStatus = "Installer started. Follow its instructions to complete the update; your local library data is kept separately.";
