@@ -23,6 +23,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly AudioTagEditor _audioTagEditor;
     private readonly AudioTagCsvImporter _audioTagCsvImporter;
     private IReadOnlyList<AudioTagCsvRow>? _pendingCsvTagRows;
+    private CancellationTokenSource? _libraryAuditCancellation;
     private AudioTagChanges? _pendingBatchTagChanges;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
@@ -356,10 +357,13 @@ public partial class MainWindowViewModel : ObservableObject
         LibraryAuditStatus = "Checking file availability, tags and exact file hashes…";
         try
         {
-            var tracks = await _libraryService.GetTracksForQueueAsync(string.Empty);
+            _libraryAuditCancellation?.Dispose();
+            _libraryAuditCancellation = new CancellationTokenSource();
+            var cancellationToken = _libraryAuditCancellation.Token;
+            var tracks = await _libraryService.GetTracksForQueueAsync(string.Empty, cancellationToken);
             var progress = new Progress<(int Completed, int Total, string CurrentFile)>(value =>
                 LibraryAuditStatus = $"Auditing {value.Completed:N0}/{value.Total:N0} · {value.CurrentFile}");
-            var result = await _audioLibraryAuditService.AuditAsync(tracks, progress);
+            var result = await _audioLibraryAuditService.AuditAsync(tracks, progress, cancellationToken);
             foreach (var issue in result.Issues)
                 LibraryAuditIssues.Add(issue);
             foreach (var group in result.DuplicateFileGroups)
@@ -368,6 +372,10 @@ public partial class MainWindowViewModel : ObservableObject
                                  $"{result.DuplicateGroups:N0} exact duplicate groups · {result.MetadataIssues:N0} metadata issues · " +
                                  $"{result.CachedHashes:N0} hashes reused from cache.";
         }
+        catch (OperationCanceledException) when (_libraryAuditCancellation?.IsCancellationRequested == true)
+        {
+            LibraryAuditStatus = "Library audit cancelled. No audio files were modified.";
+        }
         catch (Exception exception)
         {
             LibraryAuditStatus = $"Library audit failed: {exception.Message}";
@@ -375,7 +383,16 @@ public partial class MainWindowViewModel : ObservableObject
         finally
         {
             IsAuditingLibrary = false;
+            _libraryAuditCancellation?.Dispose();
+            _libraryAuditCancellation = null;
         }
+    }
+
+    [RelayCommand]
+    private Task CancelLibraryAuditAsync()
+    {
+        _libraryAuditCancellation?.Cancel();
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
