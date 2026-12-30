@@ -15,6 +15,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     private Track? _currentTrack;
     private string? _selectedAudioOutputDeviceId;
     private readonly SemaphoreSlim _recoveryGate = new(1, 1);
+    private CancellationTokenSource? _deviceMonitorCancellation;
     private bool _isPaused;
     private bool _disposed;
 
@@ -166,6 +167,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         {
             _mediaPlayer.SetOutputDevice(null!);
             _selectedAudioOutputDeviceId = null;
+            StopDeviceMonitor();
             return Task.FromResult(true);
         }
 
@@ -176,7 +178,56 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
 
         _mediaPlayer.SetOutputDevice(device.Id);
         _selectedAudioOutputDeviceId = device.Id;
+        StartDeviceMonitor();
         return Task.FromResult(true);
+    }
+
+
+    private void StartDeviceMonitor()
+    {
+        StopDeviceMonitor();
+        var cancellation = new CancellationTokenSource();
+        _deviceMonitorCancellation = cancellation;
+        _ = MonitorSelectedDeviceAsync(cancellation.Token);
+    }
+
+    private void StopDeviceMonitor()
+    {
+        var cancellation = Interlocked.Exchange(ref _deviceMonitorCancellation, null);
+        if (cancellation is null)
+            return;
+        cancellation.Cancel();
+        cancellation.Dispose();
+    }
+
+    private async Task MonitorSelectedDeviceAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                var selected = _selectedAudioOutputDeviceId;
+                if (selected is null)
+                    return;
+
+                var available = GetAudioOutputDevices();
+                // An empty list can mean that this LibVLC backend cannot enumerate devices.
+                if (available.Count > 0 && !available.Any(device =>
+                        string.Equals(device.Id, selected, StringComparison.Ordinal)))
+                {
+                    await HandleEncounteredErrorAsync();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            PlaybackError?.Invoke($"Could not monitor audio output availability: {exception.Message}");
+        }
     }
 
     private async Task HandleEncounteredErrorAsync()
@@ -195,7 +246,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
                 }
 
                 var availableDevices = GetAudioOutputDevices();
-                if (availableDevices.Any(device => string.Equals(
+                if (availableDevices.Count == 0 || availableDevices.Any(device => string.Equals(
                         device.Id, selectedDevice, StringComparison.Ordinal)))
                 {
                     PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
@@ -211,6 +262,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
                     _currentMedia = null;
                     _mediaPlayer.SetOutputDevice(null!);
                     _selectedAudioOutputDeviceId = null;
+                    StopDeviceMonitor();
 
                     var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
                     if (!_mediaPlayer.Play(media))
@@ -269,6 +321,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         _mediaPlayer.LengthChanged -= OnLengthChanged;
         _mediaPlayer.EndReached -= OnEndReached;
         _mediaPlayer.EncounteredError -= OnEncounteredError;
+        StopDeviceMonitor();
         _mediaPlayer.Stop();
         _mediaPlayer.Dispose();
         _currentMedia?.Dispose();
