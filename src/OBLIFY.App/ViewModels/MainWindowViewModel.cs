@@ -1664,8 +1664,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void RefreshPlaybackTiming()
     {
-        var position = _playbackController.Position;
-        var duration = _playbackController.Duration;
+        var position = CurrentTrack is null ? TimeSpan.Zero : _playbackController.Position;
+        var duration = CurrentTrack is null ? TimeSpan.Zero : _playbackController.Duration;
+        if (CurrentTrack is null) IsSeeking = false;
         PlaybackDurationSeconds = Math.Max(0, duration.TotalSeconds);
         if (!IsSeeking)
             PlaybackPositionSeconds = Math.Clamp(position.TotalSeconds, 0, Math.Max(0, duration.TotalSeconds));
