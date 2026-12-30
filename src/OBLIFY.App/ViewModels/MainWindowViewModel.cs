@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OBLIFY.App.Services;
+using OBLIFY.App.Localization;
 using OBLIFY.Core.Models;
 using OBLIFY.Core.Enums;
 using OBLIFY.Infrastructure.Library;
@@ -35,6 +36,7 @@ public partial class MainWindowViewModel : ObservableObject
     private int _libraryLoadVersion;
     private bool _suppressAudioOutputSelectionChange;
 
+    public ObservableCollection<string> AvailableLanguages { get; } = ["English", "Русский"];
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
     public ObservableCollection<LibraryFolder> LibraryFolders { get; } = [];
@@ -73,6 +75,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isStatisticsSection;
     [ObservableProperty] private bool _isWrappedSection;
     [ObservableProperty] private bool _isSettingsSection;
+    [ObservableProperty] private string _selectedLanguage = LocalizationService.Instance.Language == "ru" ? "Русский" : "English";
     [ObservableProperty] private bool _isCreatingBackup;
     [ObservableProperty] private bool _isRestoringBackup;
     [ObservableProperty] private bool _isRestoreConfirmed;
@@ -168,6 +171,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private Track? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _volumePercent = 100;
+    [ObservableProperty] private double _playbackPositionSeconds;
+    [ObservableProperty] private double _playbackDurationSeconds;
+    [ObservableProperty] private string _playbackPositionLabel = "0:00";
+    [ObservableProperty] private string _playbackDurationLabel = "0:00";
+    [ObservableProperty] private bool _isSeeking;
+    [ObservableProperty] private bool _isPlaybackSeekEnabled;
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
@@ -1647,8 +1656,44 @@ public partial class MainWindowViewModel : ObservableObject
         UpdateDiscordPresence();
     }
 
+    partial void OnSelectedLanguageChanged(string value) =>
+        LocalizationService.Instance.SetLanguage(value);
+
     private void OnPlaybackTimingChanged() =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(UpdateDiscordPresence);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            RefreshPlaybackTiming();
+            UpdateDiscordPresence();
+        });
+
+    private void RefreshPlaybackTiming()
+    {
+        var position = _playbackController.Position;
+        var duration = _playbackController.Duration;
+        PlaybackDurationSeconds = Math.Max(0, duration.TotalSeconds);
+        if (!IsSeeking)
+            PlaybackPositionSeconds = Math.Clamp(position.TotalSeconds, 0, Math.Max(0, duration.TotalSeconds));
+        PlaybackPositionLabel = FormatPlaybackTime(position);
+        PlaybackDurationLabel = FormatPlaybackTime(duration);
+        IsPlaybackSeekEnabled = CurrentTrack is not null && duration > TimeSpan.Zero;
+    }
+
+    private static string FormatPlaybackTime(TimeSpan value)
+    {
+        if (value < TimeSpan.Zero) value = TimeSpan.Zero;
+        return value.TotalHours >= 1 ? value.ToString(@"h\\:mm\\:ss") : value.ToString(@"m\\:ss");
+    }
+
+    public async Task SeekToAsync(double seconds)
+    {
+        if (CurrentTrack is null) return;
+        var duration = _playbackController.Duration;
+        var maximum = duration > TimeSpan.Zero ? duration.TotalSeconds : Math.Max(0, seconds);
+        var target = TimeSpan.FromSeconds(Math.Clamp(seconds, 0, maximum));
+        await _playbackController.SeekAsync(target);
+        IsSeeking = false;
+        RefreshPlaybackTiming();
+    }
 
     private void UpdateDiscordPresence() => _discordPresenceService.Update(
         CurrentTrack, IsPlaying, _playbackController.Position, _playbackController.Duration);
@@ -1659,6 +1704,7 @@ public partial class MainWindowViewModel : ObservableObject
             CurrentTrack = track;
             if (track is null)
                 IsPlaying = false;
+            RefreshPlaybackTiming();
         });
 
     private void OnPlaybackError(string message) =>
