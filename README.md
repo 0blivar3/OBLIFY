@@ -48,7 +48,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The manifest is the foundation for a future in-app update checker; automatic downloading and applying updates from inside OBLIFY are not implemented yet. Windows binaries are currently unsigned. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.
+OBLIFY Settings includes an in-app update check against the latest GitHub release. When a newer Windows x64 release is available, the app downloads its installer to `%LOCALAPPDATA%\\OBLIFY\\Updates`, checks the declared size and SHA-256 digest, and only then launches the installer. Downloads are written to a temporary file and published to the update folder only after verification. The user explicitly starts the update; OBLIFY does not silently install or run background updates. The manifest is fetched over HTTPS from the official repository. Windows binaries are currently unsigned. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.
 
 The interface intentionally does not pretend that unfinished features work.
 
