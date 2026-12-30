@@ -171,6 +171,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private Track? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _volumePercent = 100;
+    [ObservableProperty] private bool _isExclusiveAudioOutput = OperatingSystem.IsWindows();
     [ObservableProperty] private double _playbackPositionSeconds;
     [ObservableProperty] private double _playbackDurationSeconds;
     [ObservableProperty] private string _playbackPositionLabel = "0:00";
@@ -230,7 +231,7 @@ public partial class MainWindowViewModel : ObservableObject
             // Load the complete library, not just the currently visible page.
             var availableTracks = await _libraryService.GetTracksForQueueAsync(string.Empty);
             await _playbackController.RestoreStateAsync(availableTracks, state);
-            VolumePercent = Math.Clamp(state.VolumePercent, 0, 100);
+            VolumePercent = IsExclusiveAudioOutput ? 100 : Math.Clamp(state.VolumePercent, 0, 100);
             IsShuffleEnabled = state.ShuffleEnabled;
             RepeatMode = Enum.IsDefined(typeof(PlaybackRepeatMode), state.RepeatMode)
                 ? (PlaybackRepeatMode)state.RepeatMode : PlaybackRepeatMode.Off;
@@ -1568,6 +1569,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     public async Task SetVolumeAsync(float volume)
     {
+        if (IsExclusiveAudioOutput)
+        {
+            VolumePercent = 100;
+            return;
+        }
+
         await _playbackController.SetVolumeAsync(volume);
         VolumePercent = Math.Clamp(volume * 100, 0, 100);
     }
