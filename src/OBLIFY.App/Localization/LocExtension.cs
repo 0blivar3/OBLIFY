@@ -1,15 +1,15 @@
+using System;
 using System.Globalization;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml;
-using Avalonia.Markup.Xaml.MarkupExtensions;
-using System;
 
 namespace OBLIFY.App.Localization;
 
 public sealed class LocExtension : MarkupExtension
 {
     public string Key { get; set; } = string.Empty;
+    public string Fallback { get; set; } = string.Empty;
     public LocExtension() { }
     public LocExtension(string key) => Key = key;
 
@@ -18,15 +18,15 @@ public sealed class LocExtension : MarkupExtension
         {
             Source = LocalizationService.Instance,
             Mode = BindingMode.OneWay,
-            Converter = new LocalizedTextConverter(Key)
+            Converter = new LocalizedTextConverter(Key, Fallback)
         };
 }
 
-internal sealed class LocalizedTextConverter(string key) : IValueConverter
+internal sealed class LocalizedTextConverter(string key, string fallback) : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        LocalizationService.Instance.Translate(key);
+        LocalizationService.Instance.Translate(key, fallback);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
+        Avalonia.Data.BindingOperations.DoNothing;
 }
