@@ -57,6 +57,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
 
         var playerState = modelBuilder.Entity<PersistedPlayerState>();
         playerState.HasKey(x => x.Id);
+        playerState.Property(x => x.Id).ValueGeneratedNever();
         playerState.Property(x => x.QueueTrackIdsJson).IsRequired();
     }
 }
