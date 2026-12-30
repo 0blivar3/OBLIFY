@@ -86,9 +86,63 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var history = await db.ListeningHistory.AsNoTracking().Include(x => x.Track).ToListAsync(cancellationToken);
-        return history.OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
-            .Take(limit).ToList();
+        return await db.ListeningHistory.AsNoTracking().Include(x => x.Track)
+            .OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
+            .Take(limit).ToListAsync(cancellationToken);
+    }
+
+    public async Task<ListeningHistoryPage> GetHistoryPageAsync(int pageIndex, int pageSize = 50,
+        string? searchText = null, DateOnly? fromDate = null, DateOnly? toDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageIndex < 0) throw new ArgumentOutOfRangeException(nameof(pageIndex));
+        if (pageSize is < 10 or > 200) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        if (fromDate is not null && toDate is not null && fromDate > toDate)
+            throw new ArgumentException("The start date must not be after the end date.");
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.ListeningHistory.AsNoTracking();
+        if (fromDate is not null)
+        {
+            var localStart = DateTime.SpecifyKind(fromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
+            var startUtc = new DateTimeOffset(localStart.ToUniversalTime(), TimeSpan.Zero);
+            query = query.Where(entry => entry.PlayedAtUtc >= startUtc);
+        }
+        if (toDate is not null)
+        {
+            var localEnd = DateTime.SpecifyKind(toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
+            var endUtc = new DateTimeOffset(localEnd.ToUniversalTime(), TimeSpan.Zero);
+            query = query.Where(entry => entry.PlayedAtUtc < endUtc);
+        }
+
+        var normalizedSearch = searchText?.Trim();
+        if (!string.IsNullOrEmpty(normalizedSearch))
+            query = query.Where(entry => entry.TrackTitle.Contains(normalizedSearch) ||
+                entry.TrackArtist.Contains(normalizedSearch) || entry.TrackAlbum.Contains(normalizedSearch));
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var totalListened = await query.Select(entry => (long?)entry.ListenedMilliseconds)
+            .SumAsync(cancellationToken) ?? 0;
+        var uniqueTrackCount = await query
+            .Select(entry => new
+            {
+                entry.TrackId,
+                Title = entry.TrackId == null ? entry.TrackTitle : string.Empty,
+                Artist = entry.TrackId == null ? entry.TrackArtist : string.Empty,
+                Album = entry.TrackId == null ? entry.TrackAlbum : string.Empty
+            })
+            .Distinct().CountAsync(cancellationToken);
+
+        var safePageIndex = Math.Min(pageIndex, totalCount == 0 ? 0 : (totalCount - 1) / pageSize);
+        var entries = await query.Include(entry => entry.Track)
+            .OrderByDescending(entry => entry.PlayedAtUtc)
+            .ThenByDescending(entry => entry.Id)
+            .Skip(safePageIndex * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new ListeningHistoryPage(entries, totalCount, uniqueTrackCount,
+            Math.Max(0, totalListened), safePageIndex, pageSize);
     }
 
     public async Task<MusicStatisticsSnapshot> GetStatisticsAsync(int topLimit = 10,
