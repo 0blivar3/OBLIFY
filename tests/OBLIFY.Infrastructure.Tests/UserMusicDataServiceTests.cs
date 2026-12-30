@@ -99,6 +99,49 @@ public sealed class UserMusicDataServiceTests
     }
 
     [Fact]
+    public async Task FtsMigrationBackfillsExistingHistoryAndIndexesNewEntries()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<OblifyDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using (var db = new OblifyDbContext(options))
+            await db.Database.MigrateAsync("202612300008_AddTrackFilePathIdentity");
+
+        var track = CreateTrack() with { Title = "Migration Backfill Song" };
+        await using (var db = new OblifyDbContext(options))
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(options));
+        await service.RecordPlayAsync(track.Id, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1), false);
+
+        await using (var db = new OblifyDbContext(options))
+            await db.Database.MigrateAsync();
+
+        Assert.Equal(1, (await service.GetHistoryPageAsync(0, 20, "backfill")).TotalCount);
+
+        var secondTrack = track with
+        {
+            Id = Guid.NewGuid(),
+            FilePath = "/music/after-migration.flac",
+            Title = "Post Migration Recording"
+        };
+        await using (var db = new OblifyDbContext(options))
+        {
+            db.Tracks.Add(secondTrack);
+            await db.SaveChangesAsync();
+        }
+
+        await service.RecordPlayAsync(secondTrack.Id, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1), false);
+        Assert.Equal(1, (await service.GetHistoryPageAsync(0, 20, "post-migr")).TotalCount);
+    }
+
+    [Fact]
     public async Task HistorySearchUsesFtsPrefixesAndTracksHistoryChanges()
     {
         await using var database = new TestDatabase();
