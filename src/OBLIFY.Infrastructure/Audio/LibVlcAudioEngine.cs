@@ -29,13 +29,21 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     public bool IsPlaying => _mediaPlayer.IsPlaying;
     public TimeSpan Position => TimeSpan.FromMilliseconds(Math.Max(0, _mediaPlayer.Time));
     public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, _mediaPlayer.Length));
-    public float Volume => Math.Clamp(_mediaPlayer.Volume / 100f, 0f, 1f);
+    // WASAPI exclusive mode keeps the Windows shared mixer out of the playback path.
+    // Software volume is intentionally fixed at unity in this mode.
+    public float Volume => OperatingSystem.IsWindows()
+        ? 1f
+        : Math.Clamp(_mediaPlayer.Volume / 100f, 0f, 1f);
 
     public LibVlcAudioEngine()
     {
         LibVLCSharp.Shared.Core.Initialize();
-        _libVlc = new LibVLC("--no-video", "--quiet");
+        _libVlc = OperatingSystem.IsWindows()
+            ? new LibVLC("--no-video", "--quiet", "--aout=wasapi", "--wasapi-exclusive")
+            : new LibVLC("--no-video", "--quiet");
         _mediaPlayer = new MediaPlayer(_libVlc);
+        if (OperatingSystem.IsWindows())
+            _mediaPlayer.Volume = 100;
         _mediaPlayer.TimeChanged += OnTimeChanged;
         _mediaPlayer.LengthChanged += OnLengthChanged;
         _mediaPlayer.EndReached += OnEndReached;
@@ -131,7 +139,9 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         if (float.IsNaN(volume) || float.IsInfinity(volume))
             throw new ArgumentOutOfRangeException(nameof(volume), "Volume must be a finite value between 0 and 1.");
 
-        _mediaPlayer.Volume = (int)Math.Round(Math.Clamp(volume, 0f, 1f) * 100);
+        _mediaPlayer.Volume = OperatingSystem.IsWindows()
+            ? 100
+            : (int)Math.Round(Math.Clamp(volume, 0f, 1f) * 100);
         return Task.CompletedTask;
     }
 
