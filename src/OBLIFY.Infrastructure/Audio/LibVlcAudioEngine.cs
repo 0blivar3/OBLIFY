@@ -18,6 +18,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     private CancellationTokenSource? _deviceMonitorCancellation;
     private bool _isPaused;
     private bool _disposed;
+    private readonly bool _useWasapiExclusive;
 
     public event Action<TimeSpan>? PositionChanged;
     public event Action<TimeSpan>? DurationChanged;
@@ -31,18 +32,22 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, _mediaPlayer.Length));
     // WASAPI exclusive mode keeps the Windows shared mixer out of the playback path.
     // Software volume is intentionally fixed at unity in this mode.
-    public float Volume => OperatingSystem.IsWindows()
+    public float Volume => _useWasapiExclusive
         ? 1f
         : Math.Clamp(_mediaPlayer.Volume / 100f, 0f, 1f);
 
-    public LibVlcAudioEngine()
+    public LibVlcAudioEngine() : this(new AudioOutputPreferences()) { }
+
+    public LibVlcAudioEngine(AudioOutputPreferences preferences)
     {
+        ArgumentNullException.ThrowIfNull(preferences);
+        _useWasapiExclusive = OperatingSystem.IsWindows() && preferences.UseWasapiExclusive;
         LibVLCSharp.Shared.Core.Initialize();
-        _libVlc = OperatingSystem.IsWindows()
+        _libVlc = _useWasapiExclusive
             ? new LibVLC("--no-video", "--quiet", "--aout=wasapi", "--wasapi-exclusive")
             : new LibVLC("--no-video", "--quiet");
         _mediaPlayer = new MediaPlayer(_libVlc);
-        if (OperatingSystem.IsWindows())
+        if (_useWasapiExclusive)
             _mediaPlayer.Volume = 100;
         _mediaPlayer.TimeChanged += OnTimeChanged;
         _mediaPlayer.LengthChanged += OnLengthChanged;
@@ -139,7 +144,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         if (float.IsNaN(volume) || float.IsInfinity(volume))
             throw new ArgumentOutOfRangeException(nameof(volume), "Volume must be a finite value between 0 and 1.");
 
-        _mediaPlayer.Volume = OperatingSystem.IsWindows()
+        _mediaPlayer.Volume = _useWasapiExclusive
             ? 100
             : (int)Math.Round(Math.Clamp(volume, 0f, 1f) * 100);
         return Task.CompletedTask;
