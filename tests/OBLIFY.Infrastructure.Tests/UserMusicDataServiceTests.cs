@@ -369,6 +369,40 @@ public sealed class UserMusicDataServiceTests
         Assert.NotNull(wrapped.PeakDay);
     }
 
+
+    [Fact]
+    public async Task MusicCalendarAggregatesLocalDaysAndUniqueTracks()
+    {
+        await using var database = new TestDatabase();
+        var firstTrack = CreateTrack();
+        var secondTrack = CreateTrack() with
+        {
+            FilePath = "/music/second-calendar.flac",
+            Title = "Second calendar track",
+            Artist = "Another Artist"
+        };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.AddRange(firstTrack, secondTrack);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        var localDay = DateOnly.FromDateTime(DateTime.Now);
+        var localMidday = localDay.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Local);
+        var playedAt = new DateTimeOffset(localMidday).ToUniversalTime();
+        await service.RecordPlayAsync(firstTrack.Id, playedAt, TimeSpan.FromMinutes(2), false);
+        await service.RecordPlayAsync(firstTrack.Id, playedAt.AddMinutes(10), TimeSpan.FromMinutes(3), false);
+        await service.RecordPlayAsync(secondTrack.Id, playedAt.AddMinutes(20), TimeSpan.FromMinutes(1), true);
+
+        var days = await service.GetCalendarMonthAsync(localDay.Year, localDay.Month);
+        var day = Assert.Single(days);
+        Assert.Equal(localDay, day.Date);
+        Assert.Equal(3, day.PlayCount);
+        Assert.Equal(2, day.UniqueTracks);
+        Assert.Equal(360_000, day.ListenedMilliseconds);
+    }
+
     private static Track CreateTrack() => new()
     {
         FilePath = "/music/favorite.flac",

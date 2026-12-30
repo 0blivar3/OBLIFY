@@ -41,6 +41,7 @@ internal static class Program
                 services.AddSingleton<UserMusicDataService>();
                 services.AddSingleton<WrappedExportService>();
                 services.AddSingleton<DatabaseBackupService>();
+                services.AddSingleton<OBLIFY.Infrastructure.Library.AudioFileInspector>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
