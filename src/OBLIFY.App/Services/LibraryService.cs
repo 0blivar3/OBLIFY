@@ -61,8 +61,11 @@ public sealed class LibraryService(
         var scannedTracks = scanResult.Tracks;
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var folder = await db.LibraryFolders
-            .FirstOrDefaultAsync(item => item.Path == normalizedPath, cancellationToken);
+        // SQLite text equality is case-sensitive even on Windows, so compare
+        // registered paths with the same semantics as the host filesystem.
+        var registeredFolders = await db.LibraryFolders.ToListAsync(cancellationToken);
+        var folder = registeredFolders.FirstOrDefault(item =>
+            PathComparer.Equals(item.Path, normalizedPath));
         if (folder is null)
         {
             folder = new LibraryFolder
