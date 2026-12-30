@@ -19,7 +19,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
     private static readonly IReadOnlyDictionary<string, string> Russian = new Dictionary<string, string>
     {
         ["language"] = "ЯЗЫК", ["language_description"] = "Выберите язык интерфейса OBLIFY.",
-        ["window_title"] = "OBLIFY — Твоя музыка. Твой мир.",
+        ["window_title"] = "OBLIFY",
         ["home"] = "Главная", ["your_collection"] = "ВАША КОЛЛЕКЦИЯ",
         ["your_library"] = "Моя медиатека",
         ["your_local_collection_organized_in_one_place"] = "Вся ваша локальная музыкальная коллекция в одном месте.",
