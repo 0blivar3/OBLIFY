@@ -133,45 +133,68 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         endUtcExclusive = endUtcExclusive.ToUniversalTime();
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entries = await db.ListeningHistory
-            .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {startUtc} AND \"PlayedAtUtc\" < {endUtcExclusive}")
-            .Include(entry => entry.Track)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
+        // Keep the indexed UTC range predicate in SQL and project only the fields Wrapped needs.
+        // Avoid materializing complete Track entities (file paths, artwork, technical metadata).
+        var entries = await (
+            from entry in db.ListeningHistory
+                .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {startUtc} AND \"PlayedAtUtc\" < {endUtcExclusive}")
+                .AsNoTracking()
+            join track in db.Tracks.AsNoTracking() on entry.TrackId equals track.Id
+            select new
+            {
+                entry.TrackId,
+                entry.PlayedAtUtc,
+                entry.ListenedMilliseconds,
+                entry.Completed,
+                track.Title,
+                track.Artist,
+                track.Album,
+                track.Genre
+            }).ToListAsync(cancellationToken);
 
-        var validEntries = entries.Where(entry => entry.Track is not null).ToList();
-        var trackGroups = validEntries.GroupBy(entry => entry.TrackId).ToList();
+        var trackGroups = entries.GroupBy(entry => entry.TrackId).ToList();
         var topTracks = trackGroups
-            .Select(group => new TrackListeningStat(group.First().Track!, group.Count(),
-                group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
+            .Select(group =>
+            {
+                var first = group.First();
+                return new TrackListeningStat(new Track
+                {
+                    Id = first.TrackId,
+                    FilePath = string.Empty,
+                    Title = first.Title,
+                    Artist = first.Artist,
+                    Album = first.Album,
+                    Genre = first.Genre
+                }, group.Count(), group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)));
+            })
             .OrderByDescending(item => item.PlayCount)
             .ThenByDescending(item => item.ListenedMilliseconds)
             .ThenBy(item => item.Track.Title, StringComparer.OrdinalIgnoreCase)
             .Take(topLimit)
             .ToList();
 
-        var artistGroups = validEntries.GroupBy(entry => Normalize(entry.Track!.Artist), StringComparer.OrdinalIgnoreCase);
-        var topArtists = artistGroups
-            .Select(group => new ArtistListeningStat(
-                string.IsNullOrWhiteSpace(group.First().Track!.Artist) ? "Unknown Artist" : group.First().Track!.Artist.Trim(),
-                group.Count(), group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
+        var topArtists = entries
+            .GroupBy(entry => string.IsNullOrWhiteSpace(entry.Artist) ? "Unknown Artist" : entry.Artist.Trim(),
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ArtistListeningStat(group.Key, group.Count(),
+                group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
             .OrderByDescending(item => item.PlayCount)
             .ThenByDescending(item => item.ListenedMilliseconds)
             .Take(topLimit)
             .ToList();
 
-        var albumGroups = validEntries.GroupBy(entry => new
-        {
-            Artist = Normalize(entry.Track!.Artist).ToUpperInvariant(),
-            Album = Normalize(entry.Track.Album).ToUpperInvariant()
-        });
-        var topAlbums = albumGroups
+        var topAlbums = entries
+            .GroupBy(entry => new
+            {
+                Artist = Normalize(entry.Artist).ToUpperInvariant(),
+                Album = Normalize(entry.Album).ToUpperInvariant()
+            })
             .Select(group =>
             {
-                var track = group.First().Track!;
+                var first = group.First();
                 return new AlbumListeningStat(
-                    string.IsNullOrWhiteSpace(track.Album) ? "Unknown Album" : track.Album.Trim(),
-                    string.IsNullOrWhiteSpace(track.Artist) ? "Unknown Artist" : track.Artist.Trim(),
+                    string.IsNullOrWhiteSpace(first.Album) ? "Unknown Album" : first.Album.Trim(),
+                    string.IsNullOrWhiteSpace(first.Artist) ? "Unknown Artist" : first.Artist.Trim(),
                     group.Count(), group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)));
             })
             .OrderByDescending(item => item.PlayCount)
@@ -179,23 +202,22 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             .Take(topLimit)
             .ToList();
 
-        var topGenres = validEntries
-            .Select(entry => new { Genre = entry.Track!.Genre?.Trim(), entry.ListenedMilliseconds })
-            .Where(item => !string.IsNullOrWhiteSpace(item.Genre))
-            .GroupBy(item => item.Genre!, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new GenreListeningStat(group.First().Genre!, group.Count()))
+        var topGenres = entries
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.Genre))
+            .GroupBy(entry => entry.Genre!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new GenreListeningStat(group.Key, group.Count()))
             .OrderByDescending(item => item.PlayCount)
             .Take(topLimit)
             .ToList();
 
-        var dailyGroups = validEntries
+        var dailyGroups = entries
             .GroupBy(entry => DateOnly.FromDateTime(entry.PlayedAtUtc.ToLocalTime().DateTime))
             .Select(group => new { Date = group.Key, Count = group.Count() })
             .OrderByDescending(item => item.Count)
             .ThenBy(item => item.Date)
             .ToList();
 
-        var peakHour = validEntries.Count == 0 ? (int?)null : validEntries
+        var peakHour = entries.Count == 0 ? (int?)null : entries
             .GroupBy(entry => entry.PlayedAtUtc.ToLocalTime().Hour)
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key)
@@ -207,12 +229,12 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         return new WrappedSnapshot(
             DateOnly.FromDateTime(startLocal),
             DateOnly.FromDateTime(endLocalInclusive),
-            validEntries.Count,
+            entries.Count,
             trackGroups.Count,
-            validEntries.Select(entry => Normalize(entry.Track!.Artist))
+            entries.Select(entry => Normalize(entry.Artist))
                 .Where(artist => artist.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-            validEntries.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)),
-            validEntries.Count(entry => entry.Completed),
+            entries.Sum(entry => Math.Max(0, entry.ListenedMilliseconds)),
+            entries.Count(entry => entry.Completed),
             dailyGroups.Count == 0 ? null : dailyGroups[0].Date,
             peakHour,
             topTracks, topArtists, topAlbums, topGenres);
