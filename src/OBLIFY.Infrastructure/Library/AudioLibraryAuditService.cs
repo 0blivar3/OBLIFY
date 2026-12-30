@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using OBLIFY.Core.Models;
 
 namespace OBLIFY.Infrastructure.Library;
@@ -14,7 +15,12 @@ public enum LibraryIssueKind
     MissingAlbumArtist,
     MissingGenre,
     MissingYear,
-    MissingTrackNumber
+    MissingTrackNumber,
+    MissingComposer,
+    MissingBpm,
+    MissingDiscNumber,
+    MissingArtwork,
+    InvalidArtwork
 }
 
 public sealed record LibraryAuditIssue(
@@ -24,35 +30,53 @@ public sealed record LibraryAuditIssue(
     string Description,
     string? ContentHash = null);
 
+public sealed record DuplicateFileGroup(string ContentHash, IReadOnlyList<Guid> TrackIds, IReadOnlyList<string> FilePaths);
+
 public sealed record LibraryAuditResult(
     IReadOnlyList<LibraryAuditIssue> Issues,
     int CheckedFiles,
     int UnavailableFiles,
-    int DuplicateGroups)
+    int DuplicateGroups,
+    IReadOnlyList<DuplicateFileGroup> DuplicateFileGroups,
+    int CachedHashes)
 {
     public int MetadataIssues => Issues.Count(issue => issue.Kind is
         LibraryIssueKind.MissingTitle or LibraryIssueKind.MissingArtist or
         LibraryIssueKind.MissingAlbum or LibraryIssueKind.MissingAlbumArtist or
         LibraryIssueKind.MissingGenre or LibraryIssueKind.MissingYear or
-        LibraryIssueKind.MissingTrackNumber);
+        LibraryIssueKind.MissingTrackNumber or LibraryIssueKind.MissingComposer or
+        LibraryIssueKind.MissingBpm or LibraryIssueKind.MissingDiscNumber or
+        LibraryIssueKind.MissingArtwork or LibraryIssueKind.InvalidArtwork);
 }
 
-/// <summary>
-/// Performs an explicit, on-demand library audit. Full SHA-256 hashing is deliberately
-/// not part of normal library scanning because it reads every byte of every audio file.
-/// </summary>
 public sealed class AudioLibraryAuditService
 {
+    private sealed record CachedHash(long Length, long LastWriteUtcTicks, string Sha256);
+
+    private readonly string _cachePath;
+    private readonly SemaphoreSlim _cacheGate = new(1, 1);
+    private Dictionary<string, CachedHash>? _hashCache;
+
+    public AudioLibraryAuditService(string? cachePath = null)
+    {
+        _cachePath = cachePath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OBLIFY", "Cache", "audio-hashes.json");
+    }
+
     public async Task<LibraryAuditResult> AuditAsync(
         IReadOnlyCollection<Track> tracks,
         IProgress<(int Completed, int Total, string CurrentFile)>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tracks);
+        await EnsureCacheLoadedAsync(cancellationToken).ConfigureAwait(false);
+
         var issues = new List<LibraryAuditIssue>();
         var hashes = new Dictionary<string, List<Track>>(StringComparer.OrdinalIgnoreCase);
         var checkedFiles = 0;
         var unavailable = 0;
+        var cachedHashes = 0;
         var total = tracks.Count;
 
         foreach (var track in tracks)
@@ -68,7 +92,8 @@ public sealed class AudioLibraryAuditService
 
             try
             {
-                var hash = await ComputeHashAsync(path, cancellationToken).ConfigureAwait(false);
+                var (hash, wasCached) = await GetHashAsync(path, cancellationToken).ConfigureAwait(false);
+                if (wasCached) cachedHashes++;
                 if (!hashes.TryGetValue(hash, out var group))
                     hashes[hash] = group = [];
                 group.Add(track);
@@ -82,6 +107,24 @@ public sealed class AudioLibraryAuditService
                 AddMissing(issues, track, path, string.IsNullOrWhiteSpace(tag.FirstGenre), LibraryIssueKind.MissingGenre, "Genre");
                 AddMissing(issues, track, path, tag.Year == 0, LibraryIssueKind.MissingYear, "Year");
                 AddMissing(issues, track, path, tag.Track == 0, LibraryIssueKind.MissingTrackNumber, "Track number");
+                AddMissing(issues, track, path, string.IsNullOrWhiteSpace(tag.FirstComposer), LibraryIssueKind.MissingComposer, "Composer");
+                AddMissing(issues, track, path, tag.BeatsPerMinute == 0, LibraryIssueKind.MissingBpm, "BPM");
+                AddMissing(issues, track, path, tag.Disc == 0, LibraryIssueKind.MissingDiscNumber, "Disc number");
+
+                var pictures = tag.Pictures ?? [];
+                if (pictures.Length == 0)
+                {
+                    issues.Add(new(track.Id, path, LibraryIssueKind.MissingArtwork, "No embedded artwork was found."));
+                }
+                else if (pictures.Any(picture => picture.Data is null || picture.Data.Count == 0 ||
+                                                  picture.Data.Count > 20 * 1024 * 1024 ||
+                                                  string.IsNullOrWhiteSpace(picture.MimeType) ||
+                                                  !picture.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    issues.Add(new(track.Id, path, LibraryIssueKind.InvalidArtwork,
+                        "Embedded artwork has an empty, oversized or unsupported MIME payload."));
+                }
+
                 checkedFiles++;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -90,7 +133,7 @@ public sealed class AudioLibraryAuditService
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                                TagLib.UnsupportedFormatException or TagLib.CorruptFileException or
-                                               ArgumentException)
+                                               ArgumentException or OverflowException)
             {
                 unavailable++;
                 issues.Add(new(track.Id, path, LibraryIssueKind.UnreadableFile,
@@ -100,28 +143,134 @@ public sealed class AudioLibraryAuditService
             progress?.Report((checkedFiles + unavailable, total, Path.GetFileName(path)));
         }
 
-        var duplicateGroups = 0;
-        foreach (var (hash, group) in hashes.Where(pair => pair.Value.Count > 1))
+        var duplicateFileGroups = hashes
+            .Where(pair => pair.Value.Count > 1)
+            .Select(pair => new DuplicateFileGroup(
+                pair.Key,
+                pair.Value.Select(track => track.Id).ToArray(),
+                pair.Value.Select(track => Path.GetFullPath(track.FilePath)).ToArray()))
+            .ToArray();
+
+        foreach (var duplicateGroup in duplicateFileGroups)
         {
-            duplicateGroups++;
-            foreach (var duplicate in group)
+            for (var index = 0; index < duplicateGroup.TrackIds.Count; index++)
             {
-                issues.Add(new(duplicate.Id, Path.GetFullPath(duplicate.FilePath),
+                issues.Add(new(duplicateGroup.TrackIds[index], duplicateGroup.FilePaths[index],
                     LibraryIssueKind.ExactDuplicate,
-                    $"Identical file content found in a group of {group.Count} files.", hash));
+                    $"Identical file content found in duplicate group ({duplicateGroup.TrackIds.Count} files).",
+                    duplicateGroup.ContentHash));
             }
         }
 
+        await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
         progress?.Report((total, total, string.Empty));
-        return new LibraryAuditResult(issues, checkedFiles, unavailable, duplicateGroups);
+        return new LibraryAuditResult(issues, checkedFiles, unavailable,
+            duplicateFileGroups.Length, duplicateFileGroups, cachedHashes);
     }
 
-    private static async Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken)
+    private async Task<(string Hash, bool WasCached)> GetHashAsync(string path, CancellationToken cancellationToken)
     {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+        var before = new FileInfo(path);
+        var fullPath = Path.GetFullPath(path);
+        var key = OperatingSystem.IsWindows() ? fullPath.ToUpperInvariant() : fullPath;
+
+        await _cacheGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_hashCache!.TryGetValue(key, out var cached) &&
+                cached.Length == before.Length &&
+                cached.LastWriteUtcTicks == before.LastWriteTimeUtc.Ticks)
+                return (cached.Sha256, true);
+        }
+        finally
+        {
+            _cacheGate.Release();
+        }
+
+        await using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
             1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
-        return Convert.ToHexString(hash);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+        var after = new FileInfo(fullPath);
+        if (before.Length != after.Length || before.LastWriteTimeUtc.Ticks != after.LastWriteTimeUtc.Ticks)
+            throw new IOException("File changed while its content hash was being calculated.");
+
+        await _cacheGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _hashCache![key] = new CachedHash(after.Length, after.LastWriteTimeUtc.Ticks, hash);
+        }
+        finally
+        {
+            _cacheGate.Release();
+        }
+
+        return (hash, false);
+    }
+
+    private async Task EnsureCacheLoadedAsync(CancellationToken cancellationToken)
+    {
+        if (_hashCache is not null) return;
+        await _cacheGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_hashCache is not null) return;
+            if (File.Exists(_cachePath))
+            {
+                try
+                {
+                    await using var stream = new FileStream(_cachePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                    _hashCache = await JsonSerializer.DeserializeAsync<Dictionary<string, CachedHash>>(stream,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+                catch (JsonException)
+                {
+                    // A damaged cache is disposable; the source audio files remain untouched.
+                }
+                catch (IOException)
+                {
+                    // Rebuild the cache if it cannot be read.
+                }
+            }
+
+            _hashCache ??= new Dictionary<string, CachedHash>(OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        }
+        finally
+        {
+            _cacheGate.Release();
+        }
+    }
+
+    private async Task SaveCacheAsync(CancellationToken cancellationToken)
+    {
+        await _cacheGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var directory = Path.GetDirectoryName(_cachePath)!;
+            Directory.CreateDirectory(directory);
+            var temporaryPath = _cachePath + ".tmp";
+            try
+            {
+                await using (var stream = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                                 16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    await JsonSerializer.SerializeAsync(stream, _hashCache, cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+                    await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                File.Move(temporaryPath, _cachePath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            }
+        }
+        finally
+        {
+            _cacheGate.Release();
+        }
     }
 
     private static void AddMissing(
