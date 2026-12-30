@@ -31,6 +31,9 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     public event Action<string>? AudioOutputRecovered;
     public event Action? AudioOutputDeviceChanged;
     public string? SelectedAudioOutputDeviceId => _audioEngine.SelectedAudioOutputDeviceId;
+    public TimeSpan Position => _audioEngine.Position;
+    public TimeSpan Duration => _audioEngine.Duration;
+    public event Action? PlaybackPositionChanged;
     public IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices() => _audioEngine.GetAudioOutputDevices();
 
     public PlaybackController(IAudioEngine audioEngine, PlaybackQueue queue,
@@ -108,8 +111,11 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         finally { _transitionGate.Release(); }
     }
 
-    public Task SeekAsync(TimeSpan position, CancellationToken cancellationToken = default) =>
-        _audioEngine.SeekAsync(position, cancellationToken);
+    public async Task SeekAsync(TimeSpan position, CancellationToken cancellationToken = default)
+    {
+        await _audioEngine.SeekAsync(position, cancellationToken);
+        PlaybackPositionChanged?.Invoke();
+    }
 
     public async Task SetVolumeAsync(float volume, CancellationToken cancellationToken = default)
     {
@@ -371,6 +377,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         if (_disposed || _sessionTrack is null || !_listeningClock.IsRunning) return;
         var now = Stopwatch.GetTimestamp();
         var previous = Interlocked.Read(ref _lastPeriodicSaveTimestamp);
+        PlaybackPositionChanged?.Invoke();
         if (previous != 0 && Stopwatch.GetElapsedTime(previous, now) < TimeSpan.FromSeconds(10)) return;
         if (Interlocked.CompareExchange(ref _lastPeriodicSaveTimestamp, now, previous) != previous) return;
         _ = SaveStateAsync();
