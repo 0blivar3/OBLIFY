@@ -26,6 +26,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<QueueTrackItem> QueueTracks { get; } = [];
     public ObservableCollection<Track> FavoriteTracks { get; } = [];
     public ObservableCollection<ListeningHistoryEntry> ListeningHistory { get; } = [];
+    public ObservableCollection<ListeningHistoryEntry> FilteredListeningHistory { get; } = [];
     private readonly HashSet<Guid> _favoriteTrackIds = [];
     private const int PageSize = 100;
     private int _totalTrackCount;
@@ -41,6 +42,13 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _playlistStatus = "Create a playlist to organize your music.";
 
     [ObservableProperty] private string _currentSection = "Your Library";
+    [ObservableProperty] private bool _isLibrarySection = true;
+    [ObservableProperty] private bool _isHistorySection;
+    [ObservableProperty] private string _historyFromDate = string.Empty;
+    [ObservableProperty] private string _historyToDate = string.Empty;
+    [ObservableProperty] private string _historySearchText = string.Empty;
+    [ObservableProperty] private string _historySummary = "No listening history yet.";
+    [ObservableProperty] private string _historyStatus = string.Empty;
     [ObservableProperty] private bool _isRightPanelOpen = true;
     [ObservableProperty] private string _folderPath = string.Empty;
     [ObservableProperty] private string _searchText = string.Empty;
@@ -120,12 +128,88 @@ public partial class MainWindowViewModel : ObservableObject
             }
             var history = await _userMusicDataService.GetHistoryAsync(300);
             ListeningHistory.Clear();
-            foreach (var entry in history) ListeningHistory.Add(entry);
+            foreach (var entry in history) ListeningHistory.Add(entry);\n            ApplyHistoryFilters();
         }
         catch (Exception exception)
         {
             LibraryStatus = $"Could not load listening data: {exception.Message}";
         }
+    }
+
+    private void ApplyHistoryFilters()
+    {
+        FilteredListeningHistory.Clear();
+        DateOnly? from = DateOnly.TryParse(HistoryFromDate, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.DateTimeStyles.None, out var parsedFrom)
+            ? parsedFrom : null;
+        DateOnly? to = DateOnly.TryParse(HistoryToDate, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.DateTimeStyles.None, out var parsedTo)
+            ? parsedTo : null;
+        if (!string.IsNullOrWhiteSpace(HistoryFromDate) && from is null)
+            HistoryStatus = "Start date is invalid. Use your system date format.";
+        else if (!string.IsNullOrWhiteSpace(HistoryToDate) && to is null)
+            HistoryStatus = "End date is invalid. Use your system date format.";
+        else if (from is not null && to is not null && from > to)
+            HistoryStatus = "Start date must not be after end date.";
+        else
+            HistoryStatus = string.Empty;
+
+        var query = HistorySearchText.Trim();
+        var filtered = ListeningHistory.Where(entry =>
+        {
+            var localDate = DateOnly.FromDateTime(entry.PlayedAtUtc.ToLocalTime().DateTime);
+            if (from is not null && localDate < from.Value) return false;
+            if (to is not null && localDate > to.Value) return false;
+            if (query.Length == 0) return true;
+            var track = entry.Track;
+            return track is not null &&
+                (track.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 track.Artist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 track.Album.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }).ToList();
+
+        foreach (var entry in filtered) FilteredListeningHistory.Add(entry);
+        var totalTime = TimeSpan.FromMilliseconds(filtered.Sum(x => Math.Max(0, x.ListenedMilliseconds)));
+        var uniqueTracks = filtered.Where(x => x.Track is not null).Select(x => x.TrackId).Distinct().Count();
+        HistorySummary = $"{filtered.Count:N0} plays  ·  {uniqueTracks:N0} unique tracks  ·  {FormatListeningTime(totalTime)} listened";
+        if (string.IsNullOrEmpty(HistoryStatus))
+            HistoryStatus = ListeningHistory.Count == 0 ? "Your listening history will appear here after you play music." :
+                $"Showing {filtered.Count:N0} of {ListeningHistory.Count:N0} recent plays.";
+    }
+
+    private static string FormatListeningTime(TimeSpan duration)
+    {
+        if (duration.TotalDays >= 1) return $"{(int)duration.TotalDays}d {duration.Hours}h";
+        if (duration.TotalHours >= 1) return $"{(int)duration.TotalHours}h {duration.Minutes}m";
+        return $"{Math.Max(0, (int)duration.TotalMinutes)}m";
+    }
+
+    [RelayCommand]
+    private void ClearHistoryFilters()
+    {
+        HistoryFromDate = string.Empty;
+        HistoryToDate = string.Empty;
+        HistorySearchText = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task PlayHistoryEntryAsync(ListeningHistoryEntry? entry)
+    {
+        if (entry?.Track is null) return;
+        try
+        {
+            await _playbackController.PlayAsync(entry.Track);
+            IsPlaying = true;
+        }
+        catch (Exception exception)
+        {
+            HistoryStatus = $"Could not play this track: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshHistoryAsync()
+    {
+        await LoadUserMusicDataAsync();
+        ApplyHistoryFilters();
     }
 
     public bool IsFavorite(Guid trackId) => _favoriteTrackIds.Contains(trackId);
