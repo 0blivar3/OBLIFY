@@ -362,6 +362,13 @@
                     <TextBlock Text="{Binding Preview.NewTitle}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
                     <TextBlock Text="{Binding Preview.NewArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
                     <TextBlock Text="{Binding Preview.NewAlbum}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewAlbumArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewGenre}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewComposer}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewYear}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewTrackNumber}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewDiscNumber}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewBpm}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
                   </StackPanel>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
