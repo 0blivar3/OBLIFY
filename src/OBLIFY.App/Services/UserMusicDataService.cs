@@ -11,8 +11,8 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     public async Task<IReadOnlyList<Track>> GetFavoritesAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.TrackFavorites.AsNoTracking().OrderByDescending(x => x.AddedAtUtc)
-            .Select(x => x.Track!).ToListAsync(cancellationToken);
+        var favorites = await db.TrackFavorites.AsNoTracking().Include(x => x.Track).ToListAsync(cancellationToken);
+        return favorites.OrderByDescending(x => x.AddedAtUtc).Select(x => x.Track!).ToList();
     }
 
     public async Task<bool> IsFavoriteAsync(Guid trackId, CancellationToken cancellationToken = default)
@@ -55,10 +55,10 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.ListeningHistory.AsNoTracking().Include(x => x.Track)
-            .Where(x => x.Track != null)
-            .OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
-            .Take(limit).ToListAsync(cancellationToken);
+        var history = await db.ListeningHistory.AsNoTracking().Include(x => x.Track)
+            .Where(x => x.Track != null).ToListAsync(cancellationToken);
+        return history.OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
+            .Take(limit).ToList();
     }
 
     public async Task<PersistedPlayerState> GetPlayerStateAsync(CancellationToken cancellationToken = default)
