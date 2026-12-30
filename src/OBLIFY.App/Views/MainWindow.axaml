@@ -404,6 +404,26 @@
       </ScrollViewer>
     </Grid>
 
+    <Grid Grid.Row="0" Grid.Column="1" Margin="32" IsVisible="{Binding IsSettingsSection}">
+      <ScrollViewer>
+        <StackPanel Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+          <TextBlock Text="Settings" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="Privacy, data safety and application preferences." Foreground="#A7A7A7"/>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="12">
+              <TextBlock Text="LOCAL DATA" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="Your library, playlists, favorites and listening history are stored in a local SQLite database on this device." TextWrapping="Wrap"/>
+              <Button Content="Create database backup" Command="{Binding CreateDatabaseBackupCommand}"
+                      IsEnabled="{Binding !IsCreatingBackup}" HorizontalAlignment="Left" Padding="16,9"/>
+              <TextBlock Text="{Binding BackupStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <TextBlock Text="Backups are saved to Documents/OBLIFY/Backups. The backup is checked for SQLite integrity before it is kept."
+                         FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
     <Border Grid.Row="0" Grid.Column="2" Background="#181818" Padding="20" IsVisible="{Binding IsRightPanelOpen}">
       <StackPanel Spacing="12">
         <TextBlock Text="NOW PLAYING" FontSize="12" Foreground="#A7A7A7"/>
