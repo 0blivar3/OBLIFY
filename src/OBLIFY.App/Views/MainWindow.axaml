@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:OBLIFY.App.Localization"
         x:Class="OBLIFY.App.Views.MainWindow"
         x:Name="RootWindow"
         Width="1440" Height="900" MinWidth="960" MinHeight="640"
@@ -10,39 +11,39 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="8">
           <TextBlock Text="◉  OBLIFY" FontSize="25" FontWeight="Bold" Margin="4,8,0,24"/>
-          <Button Content="⌂   Home" Command="{Binding NavigateCommand}" CommandParameter="Home"/>
-          <Button Content="⌕   Search" Command="{Binding NavigateCommand}" CommandParameter="Search"/>
-          <Button Content="▤   Your Library" Command="{Binding NavigateCommand}" CommandParameter="Your Library"/>
+          <Button Content="{loc:Loc Key=home, Fallback='⌂   Home'}" Command="{Binding NavigateCommand}" CommandParameter="Home"/>
+          <Button Content="{loc:Loc Key=search, Fallback='⌕   Search'}" Command="{Binding NavigateCommand}" CommandParameter="Search"/>
+          <Button Content="{loc:Loc Key=your_library, Fallback='▤   Your Library'}" Command="{Binding NavigateCommand}" CommandParameter="Your Library"/>
           <Separator Margin="0,12"/>
-          <TextBlock Text="YOUR COLLECTION" Foreground="#A7A7A7" FontSize="11" Margin="4,4"/>
-          <Button Content="♫   Playlists" Command="{Binding NavigateCommand}" CommandParameter="Playlists"/>
-          <Button Content="♥   Liked Songs" Command="{Binding NavigateCommand}" CommandParameter="Liked Songs"/>
-          <Button Content="◷   Listening History" Command="{Binding NavigateCommand}" CommandParameter="Listening History"/>
-          <Button Content="▦   Music Calendar" Command="{Binding NavigateCommand}" CommandParameter="Music Calendar"/>
-          <Button Content="⌁   Audio Inspector" Command="{Binding NavigateCommand}" CommandParameter="Audio Inspector"/>
-          <Button Content="⌕   Library Tools" Command="{Binding NavigateCommand}" CommandParameter="Library Tools"/>
+          <TextBlock Text="{loc:Loc Key=your_collection, Fallback='YOUR COLLECTION'}" Foreground="#A7A7A7" FontSize="11" Margin="4,4"/>
+          <Button Content="{loc:Loc Key=playlists, Fallback='♫   Playlists'}" Command="{Binding NavigateCommand}" CommandParameter="Playlists"/>
+          <Button Content="{loc:Loc Key=liked_songs, Fallback='♥   Liked Songs'}" Command="{Binding NavigateCommand}" CommandParameter="Liked Songs"/>
+          <Button Content="{loc:Loc Key=listening_history, Fallback='◷   Listening History'}" Command="{Binding NavigateCommand}" CommandParameter="Listening History"/>
+          <Button Content="{loc:Loc Key=music_calendar, Fallback='▦   Music Calendar'}" Command="{Binding NavigateCommand}" CommandParameter="Music Calendar"/>
+          <Button Content="{loc:Loc Key=audio_inspector, Fallback='⌁   Audio Inspector'}" Command="{Binding NavigateCommand}" CommandParameter="Audio Inspector"/>
+          <Button Content="{loc:Loc Key=audio_library_tools, Fallback='⌕   Library Tools'}" Command="{Binding NavigateCommand}" CommandParameter="Library Tools"/>
           <Separator Margin="0,12"/>
-          <Button Content="◌   Statistics" Command="{Binding NavigateCommand}" CommandParameter="Statistics"/>
-          <Button Content="✦   OBLIFY Wrapped" Command="{Binding NavigateCommand}" CommandParameter="OBLIFY Wrapped"/>
+          <Button Content="{loc:Loc Key=statistics, Fallback='◌   Statistics'}" Command="{Binding NavigateCommand}" CommandParameter="Statistics"/>
+          <Button Content="{loc:Loc Key=oblify_wrapped, Fallback='✦   OBLIFY Wrapped'}" Command="{Binding NavigateCommand}" CommandParameter="OBLIFY Wrapped"/>
         </StackPanel>
-        <Button DockPanel.Dock="Bottom" Content="⚙   Settings" Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
+        <Button DockPanel.Dock="Bottom" Content="{loc:Loc Key=settings, Fallback='⚙   Settings'}" Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
       </DockPanel>
     </Border>
 
     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="28" IsVisible="{Binding IsLibrarySection}">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel>
-          <TextBlock Text="Your Library" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="Your local collection, organized in one place." Foreground="#A7A7A7" Margin="0,4,0,0"/>
+          <TextBlock Text="{loc:Loc Key=your_library, Fallback='Your Library'}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="{loc:Loc Key=your_local_collection_organized_in_one_place, Fallback='Your local collection, organized in one place.'}" Foreground="#A7A7A7" Margin="0,4,0,0"/>
         </StackPanel>
-        <Button Grid.Column="1" Content="Details panel" Command="{Binding ToggleRightPanelCommand}"/>
+        <Button Grid.Column="1" Content="{loc:Loc Key=details_panel, Fallback='Details panel'}" Command="{Binding ToggleRightPanelCommand}"/>
       </Grid>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,22,0,8">
-        <TextBox Watermark="Select or paste a music folder path…" Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
-        <Button Grid.Column="1" Content="Browse…" Click="BrowseFolder_Click" Margin="10,0,0,0" Padding="14,8"/>
-        <Button Grid.Column="2" Content="Scan folder" Command="{Binding ScanFolderCommand}" IsEnabled="{Binding !IsScanning}" Margin="8,0,0,0" Padding="18,8"/>
-        <Button Grid.Column="3" Content="Cancel" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}" Margin="8,0,0,0" Padding="14,8"/>
+        <TextBox Watermark="{loc:Loc Key=select_or_paste_a_music_folder_path, Fallback='Select or paste a music folder path…'}" Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
+        <Button Grid.Column="1" Content="{loc:Loc Key=browse, Fallback='Browse…'}" Click="BrowseFolder_Click" Margin="10,0,0,0" Padding="14,8"/>
+        <Button Grid.Column="2" Content="{loc:Loc Key=scan_folder, Fallback='Scan folder'}" Command="{Binding ScanFolderCommand}" IsEnabled="{Binding !IsScanning}" Margin="8,0,0,0" Padding="18,8"/>
+        <Button Grid.Column="3" Content="{loc:Loc Key=cancel, Fallback='Cancel'}" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}" Margin="8,0,0,0" Padding="14,8"/>
       </Grid>
 
       <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
@@ -52,7 +53,7 @@
 
       <Border Grid.Row="3" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="10" Margin="0,0,0,12">
         <StackPanel Spacing="6">
-          <TextBlock Text="SAVED MUSIC FOLDERS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
+          <TextBlock Text="{loc:Loc Key=saved_music_folders, Fallback='SAVED MUSIC FOLDERS'}" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
           <ItemsControl ItemsSource="{Binding LibraryFolders}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate>
@@ -64,13 +65,13 @@
                     <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
                     <Button Content="×" Padding="5,0"
                             Command="{Binding $parent[Window].DataContext.RemoveLibraryFolderCommand}"
-                            CommandParameter="{Binding}" ToolTip.Tip="Remove folder from library sources"/>
+                            CommandParameter="{Binding}" ToolTip.Tip="{loc:Loc Key=remove_folder_from_library_sources, Fallback='Remove folder from library sources'}"/>
                   </StackPanel>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="Folders are remembered between launches. Removing a folder keeps its tracks and never deletes audio files."
+          <TextBlock Text="{loc:Loc Key=folders_remembered_between_launches, Fallback='Folders are remembered between launches. Removing a folder keeps its tracks and never deletes audio files.'}"
                      FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
         </StackPanel>
       </Border>
@@ -78,9 +79,9 @@
       <Border Grid.Row="4" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="12" Margin="0,0,0,12">
         <Grid ColumnDefinitions="180,*" ColumnSpacing="14">
           <StackPanel Spacing="6">
-            <TextBlock Text="PLAYLISTS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
+            <TextBlock Text="{loc:Loc Key=playlists, Fallback='PLAYLISTS'}" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
             <Grid ColumnDefinitions="*,Auto">
-              <TextBox Text="{Binding NewPlaylistName}" Watermark="New playlist"/>
+              <TextBox Text="{Binding NewPlaylistName}" Watermark="{loc:Loc Key=new_playlist, Fallback='New playlist'}"/>
               <Button Grid.Column="1" Content="+" Command="{Binding CreatePlaylistCommand}" Margin="5,0,0,0"/>
             </Grid>
             <ItemsControl ItemsSource="{Binding Playlists}">
@@ -95,9 +96,9 @@
           <StackPanel Grid.Column="1" Spacing="6">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
               <TextBlock Text="{Binding SelectedPlaylist.Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Content="Rename" Command="{Binding RenameSelectedPlaylistCommand}"/>
-              <Button Grid.Column="2" Content="Add current page" Command="{Binding AddPageToPlaylistCommand}" Margin="5,0,0,0"/>
-              <Button Grid.Column="3" Content="Play playlist" Command="{Binding PlaySelectedPlaylistCommand}" Margin="5,0,0,0"/>
+              <Button Grid.Column="1" Content="{loc:Loc Key=rename, Fallback='Rename'}" Command="{Binding RenameSelectedPlaylistCommand}"/>
+              <Button Grid.Column="2" Content="{loc:Loc Key=add_current_page, Fallback='Add current page'}" Command="{Binding AddPageToPlaylistCommand}" Margin="5,0,0,0"/>
+              <Button Grid.Column="3" Content="{loc:Loc Key=play_playlist, Fallback='Play playlist'}" Command="{Binding PlaySelectedPlaylistCommand}" Margin="5,0,0,0"/>
             </Grid>
             <TextBlock Text="{Binding PlaylistStatus}" FontSize="11" Foreground="#A7A7A7"/>
             <ItemsControl ItemsSource="{Binding SelectedPlaylistTracks}">
@@ -120,9 +121,9 @@
       <Border Grid.Row="5" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="16">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid ColumnDefinitions="*,Auto,Auto" Margin="2,0,2,14">
-            <TextBlock Text="TRACKS" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-            <TextBox Grid.Column="1" Width="240" Watermark="Search title, artist, album…" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-            <Button Grid.Column="2" Content="Add page to playlist" Command="{Binding AddPageToPlaylistCommand}" Margin="8,0,0,0"/>
+            <TextBlock Text="{loc:Loc Key=tracks, Fallback='TRACKS'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" Width="240" Watermark="{loc:Loc Key=search_title_artist_album, Fallback='Search title, artist, album…'}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+            <Button Grid.Column="2" Content="{loc:Loc Key=add_page_to_playlist, Fallback='Add page to playlist'}" Command="{Binding AddPageToPlaylistCommand}" Margin="8,0,0,0"/>
           </Grid>
           <ListBox Grid.Row="1" ItemsSource="{Binding FilteredTracks}"
                    Background="Transparent" BorderThickness="0"
@@ -143,19 +144,19 @@
                       </StackPanel>
                       <TextBlock Grid.Column="2" Text="{Binding Album}" Foreground="#B8B8B8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="3" Text="{Binding Duration}" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-                      <Button Grid.Column="4" Content="♥" Padding="8,5" ToolTip.Tip="Toggle liked song" Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="5" Content="Queue" Padding="10,5" Command="{Binding $parent[Window].DataContext.AddToQueueCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="6" Content="Play" Padding="12,5" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="7" Content="Info" Padding="9,5" ToolTip.Tip="Inspect audio file" Command="{Binding $parent[Window].DataContext.InspectTrackCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="4" Content="♥" Padding="8,5" ToolTip.Tip="{loc:Loc Key=toggle_liked_song, Fallback='Toggle liked song'}" Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="5" Content="{loc:Loc Key=queue, Fallback='Queue'}" Padding="10,5" Command="{Binding $parent[Window].DataContext.AddToQueueCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="6" Content="{loc:Loc Key=play, Fallback='Play'}" Padding="12,5" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="7" Content="{loc:Loc Key=info, Fallback='Info'}" Padding="9,5" ToolTip.Tip="{loc:Loc Key=inspect_audio_file, Fallback='Inspect audio file'}" Command="{Binding $parent[Window].DataContext.InspectTrackCommand}" CommandParameter="{Binding}"/>
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ListBox.ItemTemplate>
           </ListBox>
           <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
-            <Button Content="← Previous" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoToPreviousPage}" Padding="12,6"/>
+            <Button Content="{loc:Loc Key=previous, Fallback='← Previous'}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoToPreviousPage}" Padding="12,6"/>
             <TextBlock Grid.Column="1" Text="{Binding PageStatus}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#A7A7A7"/>
-            <Button Grid.Column="2" Content="Next →" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoToNextPage}" Padding="12,6"/>
+            <Button Grid.Column="2" Content="{loc:Loc Key=next, Fallback='Next →'}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoToNextPage}" Padding="12,6"/>
           </Grid>
         </Grid>
       </Border>
@@ -163,16 +164,16 @@
 
     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" Margin="28" IsVisible="{Binding IsHistorySection}">
       <StackPanel Spacing="4">
-        <TextBlock Text="Listening History" FontSize="30" FontWeight="Bold"/>
-        <TextBlock Text="Your recent listening sessions, stored locally." Foreground="#A7A7A7"/>
+        <TextBlock Text="{loc:Loc Key=listening_history, Fallback='Listening History'}" FontSize="30" FontWeight="Bold"/>
+        <TextBlock Text="{loc:Loc Key=recent_listening_sessions_stored_locally, Fallback='Your recent listening sessions, stored locally.'}" Foreground="#A7A7A7"/>
       </StackPanel>
       <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14" Margin="0,18,0,12">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,*,2*,Auto" ColumnSpacing="8">
-            <TextBox Text="{Binding HistoryFromDate, UpdateSourceTrigger=PropertyChanged}" Watermark="From YYYY-MM-DD"/>
-            <TextBox Grid.Column="1" Text="{Binding HistoryToDate, UpdateSourceTrigger=PropertyChanged}" Watermark="To YYYY-MM-DD"/>
-            <TextBox Grid.Column="2" Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}" Watermark="Search title, artist, album"/>
-            <Button Grid.Column="3" Content="Clear" Command="{Binding ClearHistoryFiltersCommand}"/>
+            <TextBox Text="{Binding HistoryFromDate, UpdateSourceTrigger=PropertyChanged}" Watermark="{loc:Loc Key=from_yyyy_mm_dd, Fallback='From YYYY-MM-DD'}"/>
+            <TextBox Grid.Column="1" Text="{Binding HistoryToDate, UpdateSourceTrigger=PropertyChanged}" Watermark="{loc:Loc Key=to_yyyy_mm_dd, Fallback='To YYYY-MM-DD'}"/>
+            <TextBox Grid.Column="2" Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}" Watermark="{loc:Loc Key=search_title_artist_album_plain, Fallback='Search title, artist, album'}"/>
+            <Button Grid.Column="3" Content="{loc:Loc Key=clear, Fallback='Clear'}" Command="{Binding ClearHistoryFiltersCommand}"/>
           </Grid>
           <TextBlock Text="{Binding HistorySummary}" FontWeight="SemiBold"/>
           <TextBlock Text="{Binding HistoryStatus}" FontSize="11" Foreground="#A7A7A7"/>
@@ -203,10 +204,10 @@
         </ListBox>
       </Border>
       <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,10,0,0">
-        <Button Content="← Previous" Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanGoToPreviousHistoryPage}"/>
+        <Button Content="{loc:Loc Key=previous, Fallback='← Previous'}" Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanGoToPreviousHistoryPage}"/>
         <TextBlock Grid.Column="1" Text="{Binding HistoryPageStatus}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#A7A7A7"/>
-        <Button Grid.Column="2" Content="Next →" Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanGoToNextHistoryPage}"/>
-        <Button Grid.Column="3" Content="↻" ToolTip.Tip="Refresh history" Command="{Binding RefreshHistoryCommand}" Margin="8,0,0,0"/>
+        <Button Grid.Column="2" Content="{loc:Loc Key=next, Fallback='Next →'}" Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanGoToNextHistoryPage}"/>
+        <Button Grid.Column="3" Content="↻" ToolTip.Tip="{loc:Loc Key=refresh_history, Fallback='Refresh history'}" Command="{Binding RefreshHistoryCommand}" Margin="8,0,0,0"/>
       </Grid>
     </Grid>
 
@@ -215,8 +216,8 @@
       <StackPanel Spacing="16">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
           <StackPanel Spacing="4">
-            <TextBlock Text="Music Calendar" FontSize="30" FontWeight="Bold"/>
-            <TextBlock Text="Your listening activity, day by day." Foreground="#A7A7A7"/>
+            <TextBlock Text="{loc:Loc Key=music_calendar, Fallback='Music Calendar'}" FontSize="30" FontWeight="Bold"/>
+            <TextBlock Text="{loc:Loc Key=listening_activity_day_by_day, Fallback='Your listening activity, day by day.'}" Foreground="#A7A7A7"/>
           </StackPanel>
           <Button Grid.Column="1" Content="←" Command="{Binding PreviousCalendarMonthCommand}" VerticalAlignment="Center" Margin="4,0"/>
           <TextBlock Grid.Column="2" Text="{Binding CalendarMonthTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
@@ -224,7 +225,7 @@
         </Grid>
         <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
           <StackPanel Spacing="6">
-            <TextBlock Text="MONTHLY OVERVIEW" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+            <TextBlock Text="{loc:Loc Key=monthly_overview, Fallback='MONTHLY OVERVIEW'}" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
             <TextBlock Text="{Binding CalendarSummary}" FontSize="19" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding CalendarStatus}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
           </StackPanel>
@@ -232,8 +233,8 @@
         <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="DAILY ACTIVITY" FontWeight="Bold" FontSize="12"/>
-              <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshMusicCalendarCommand}"/>
+              <TextBlock Text="{loc:Loc Key=daily_activity, Fallback='DAILY ACTIVITY'}" FontWeight="Bold" FontSize="12"/>
+              <Button Grid.Column="1" Content="{loc:Loc Key=refresh, Fallback='↻ Refresh'}" Command="{Binding RefreshMusicCalendarCommand}"/>
             </Grid>
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <StackPanel Width="700" Spacing="4">
@@ -260,7 +261,7 @@
               </ItemsControl>
               </StackPanel>
             </ScrollViewer>
-            <TextBlock Text="Each tile summarizes sessions and distinct tracks for one local calendar day. The activity bar is visually capped at 20 plays."
+            <TextBlock Text="{loc:Loc Key=calendar_tiles_explain, Fallback='Each tile summarizes sessions and distinct tracks for one local calendar day. The activity bar is visually capped at 20 plays.'}"
                        FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
@@ -270,15 +271,15 @@
     <Grid Grid.Row="0" Grid.Column="1" Margin="28" IsVisible="{Binding IsAudioInspectorSection}">
       <ScrollViewer>
         <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Left">
-          <TextBlock Text="Audio Inspector" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="Technical details and metadata from the original audio file." Foreground="#A7A7A7"/>
+          <TextBlock Text="{loc:Loc Key=audio_inspector, Fallback='Audio Inspector'}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="{loc:Loc Key=technical_details_metadata, Fallback='Technical details and metadata from the original audio file.'}" Foreground="#A7A7A7"/>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
             <StackPanel Spacing="12">
-              <TextBlock Text="SELECT AUDIO FILE" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <TextBlock Text="{loc:Loc Key=select_audio_file, Fallback='SELECT AUDIO FILE'}" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Text="{Binding InspectorSearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Watermark="Search all tracks by title, artist or album…"/>
-                <Button Grid.Column="1" Content="Search" Command="{Binding SearchInspectorTracksCommand}"
+                         Watermark="{loc:Loc Key=search_all_tracks, Fallback='Search all tracks by title, artist or album…'}"/>
+                <Button Grid.Column="1" Content="{loc:Loc Key=search, Fallback='Search'}" Command="{Binding SearchInspectorTracksCommand}"
                         IsEnabled="{Binding !IsSearchingInspectorTracks}"/>
               </Grid>
               <TextBlock Text="{Binding InspectorSearchStatus}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
@@ -293,36 +294,36 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Grid.Column="1" Content="Inspect" Command="{Binding InspectSelectedAudioCommand}" IsEnabled="{Binding !IsInspectingAudio}"/>
+                <Button Grid.Column="1" Content="{loc:Loc Key=inspect, Fallback='Inspect'}" Command="{Binding InspectSelectedAudioCommand}" IsEnabled="{Binding !IsInspectingAudio}"/>
               </Grid>
               <TextBlock Text="{Binding AudioInspectorStatus}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
             <StackPanel Spacing="10">
-              <TextBlock Text="BATCH TAG EDITOR" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
-              <TextBlock Text="Changes apply to all tracks currently shown in the search results. Leave a field blank to keep its existing value."
+              <TextBlock Text="{loc:Loc Key=batch_tag_editor, Fallback='BATCH TAG EDITOR'}" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <TextBlock Text="{loc:Loc Key=batch_tag_editor_explain, Fallback='Changes apply to all tracks currently shown in the search results. Leave a field blank to keep its existing value.'}"
                          FontSize="11" Foreground="#A7A7A7" TextWrapping="Wrap"/>
               <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
-                <TextBox Text="{Binding BatchTagTitle}" Watermark="New title"/>
-                <TextBox Grid.Column="1" Text="{Binding BatchTagArtist}" Watermark="New artist"/>
-                <TextBox Grid.Column="2" Text="{Binding BatchTagAlbum}" Watermark="New album"/>
-                <TextBox Grid.Row="1" Text="{Binding BatchTagAlbumArtist}" Watermark="Album artist"/>
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BatchTagGenre}" Watermark="Genre"/>
-                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BatchTagComposer}" Watermark="Composer"/>
-                <TextBox Grid.Row="2" Text="{Binding BatchTagYear}" Watermark="Year"/>
-                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BatchTagTrackNumber}" Watermark="Track number"/>
-                <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BatchTagDiscNumber}" Watermark="Disc number"/>
+                <TextBox Text="{Binding BatchTagTitle}" Watermark="{loc:Loc Key=new_title, Fallback='New title'}"/>
+                <TextBox Grid.Column="1" Text="{Binding BatchTagArtist}" Watermark="{loc:Loc Key=new_artist, Fallback='New artist'}"/>
+                <TextBox Grid.Column="2" Text="{Binding BatchTagAlbum}" Watermark="{loc:Loc Key=new_album, Fallback='New album'}"/>
+                <TextBox Grid.Row="1" Text="{Binding BatchTagAlbumArtist}" Watermark="{loc:Loc Key=album_artist, Fallback='Album artist'}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BatchTagGenre}" Watermark="{loc:Loc Key=genre, Fallback='Genre'}"/>
+                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BatchTagComposer}" Watermark="{loc:Loc Key=composer, Fallback='Composer'}"/>
+                <TextBox Grid.Row="2" Text="{Binding BatchTagYear}" Watermark="{loc:Loc Key=year, Fallback='Year'}"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BatchTagTrackNumber}" Watermark="{loc:Loc Key=track_number, Fallback='Track number'}"/>
+                <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BatchTagDiscNumber}" Watermark="{loc:Loc Key=disc_number, Fallback='Disc number'}"/>
               </Grid>
-              <TextBox Text="{Binding BatchTagBpm}" Watermark="BPM (optional)"/>
+              <TextBox Text="{Binding BatchTagBpm}" Watermark="{loc:Loc Key=bpm_optional, Fallback='BPM (optional)'}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Preview changes" Command="{Binding PreviewBatchTagEditsCommand}"
+                <Button Content="{loc:Loc Key=preview_changes, Fallback='Preview changes'}" Command="{Binding PreviewBatchTagEditsCommand}"
                         IsEnabled="{Binding !IsPreviewingTagEdits}"/>
-                <Button Content="Apply to all results" Command="{Binding ApplyBatchTagEditsCommand}"
+                <Button Content="{loc:Loc Key=apply_to_all_results, Fallback='Apply to all results'}" Command="{Binding ApplyBatchTagEditsCommand}"
                         IsEnabled="{Binding IsBatchTagEditConfirmed}"/>
               </StackPanel>
               <TextBlock Text="{Binding TagEditPreviewStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <CheckBox Content="I reviewed the preview and confirm editing every result shown above"
+              <CheckBox Content="{loc:Loc Key=confirm_batch_edit, Fallback='I reviewed the preview and confirm editing every result shown above'}"
                         IsChecked="{Binding IsBatchTagEditConfirmed}"/>
               <ItemsControl ItemsSource="{Binding TagEditPreviews}">
                 <ItemsControl.ItemTemplate><DataTemplate>
@@ -344,15 +345,15 @@
                   </StackPanel>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="A byte-for-byte backup is saved before each file is changed. If any file in the batch fails, OBLIFY attempts to restore all earlier files in that batch."
+              <TextBlock Text="{loc:Loc Key=backup_before_edit, Fallback='A byte-for-byte backup is saved before each file is changed. If any file in the batch fails, OBLIFY attempts to restore all earlier files in that batch.'}"
                          FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
               <Separator/>
-              <TextBlock Text="PER-FILE CSV IMPORT" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
-              <Button Content="Import tag changes from CSV…" Click="ImportTagCsv_Click" HorizontalAlignment="Left"/>
+              <TextBlock Text="{loc:Loc Key=per_file_csv_import, Fallback='PER-FILE CSV IMPORT'}" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <Button Content="{loc:Loc Key=import_tag_changes_csv, Fallback='Import tag changes from CSV…'}" Click="ImportTagCsv_Click" HorizontalAlignment="Left"/>
               <TextBlock Text="{Binding CsvTagImportStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <CheckBox Content="I reviewed and confirm every per-file CSV change"
+              <CheckBox Content="{loc:Loc Key=confirm_csv_changes, Fallback='I reviewed and confirm every per-file CSV change'}"
                         IsChecked="{Binding IsCsvTagEditConfirmed}"/>
-              <Button Content="Apply imported CSV changes" Command="{Binding ApplyImportedTagCsvCommand}"
+              <Button Content="{loc:Loc Key=apply_imported_csv, Fallback='Apply imported CSV changes'}" Command="{Binding ApplyImportedTagCsvCommand}"
                       IsEnabled="{Binding IsCsvTagEditConfirmed}" HorizontalAlignment="Left"/>
               <ItemsControl ItemsSource="{Binding CsvTagPreviews}">
                 <ItemsControl.ItemTemplate><DataTemplate>
@@ -380,22 +381,22 @@
               <TextBlock Text="{Binding AudioInspection.FilePath}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
               <Separator/>
               <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
-                <StackPanel><TextBlock Text="CONTAINER" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Container}"/></StackPanel>
-                <StackPanel Grid.Column="1"><TextBlock Text="MIME TYPE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.MimeType}"/></StackPanel>
-                <StackPanel Grid.Row="1"><TextBlock Text="DURATION" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Duration}"/></StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="FILE SIZE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.FileSizeDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="2"><TextBlock Text="BITRATE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitrateDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="SAMPLE RATE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.SampleRateDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="3"><TextBlock Text="BIT DEPTH" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitDepthDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="3" Grid.Column="1"><TextBlock Text="CHANNELS" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ChannelsDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="4"><TextBlock Text="TITLE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Title}" TextWrapping="Wrap"/></StackPanel>
-                <StackPanel Grid.Row="4" Grid.Column="1"><TextBlock Text="ARTIST" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Artist}" TextWrapping="Wrap"/></StackPanel>
-                <StackPanel Grid.Row="5"><TextBlock Text="ALBUM" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Album}" TextWrapping="Wrap"/></StackPanel>
-                <StackPanel Grid.Row="5" Grid.Column="1"><TextBlock Text="GENRE / YEAR" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.GenreYearDisplay}" TextWrapping="Wrap"/></StackPanel>
-                <StackPanel Grid.Row="6"><TextBlock Text="TRACK NUMBER" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.TrackNumberDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="6" Grid.Column="1"><TextBlock Text="LAST MODIFIED" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ModifiedDisplay}"/></StackPanel>
-                <StackPanel Grid.Row="7"><TextBlock Text="CODEC" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Codec}" TextWrapping="Wrap"/></StackPanel>
-                <StackPanel Grid.Row="7" Grid.Column="1"><TextBlock Text="TAG QUALITY" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.MetadataQualityStatus}"/></StackPanel>
+                <StackPanel><TextBlock Text="{loc:Loc Key=container, Fallback='CONTAINER'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Container}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Text="{loc:Loc Key=mime_type, Fallback='MIME TYPE'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.MimeType}"/></StackPanel>
+                <StackPanel Grid.Row="1"><TextBlock Text="{loc:Loc Key=duration, Fallback='DURATION'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Duration}"/></StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="{loc:Loc Key=file_size, Fallback='FILE SIZE'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.FileSizeDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="2"><TextBlock Text="{loc:Loc Key=bitrate, Fallback='BITRATE'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitrateDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="{loc:Loc Key=sample_rate, Fallback='SAMPLE RATE'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.SampleRateDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="3"><TextBlock Text="{loc:Loc Key=bit_depth, Fallback='BIT DEPTH'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitDepthDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="1"><TextBlock Text="{loc:Loc Key=channels, Fallback='CHANNELS'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ChannelsDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="4"><TextBlock Text="{loc:Loc Key=title, Fallback='TITLE'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Title}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="1"><TextBlock Text="{loc:Loc Key=artist, Fallback='ARTIST'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Artist}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="5"><TextBlock Text="{loc:Loc Key=album, Fallback='ALBUM'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Album}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="5" Grid.Column="1"><TextBlock Text="{loc:Loc Key=genre_year, Fallback='GENRE / YEAR'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.GenreYearDisplay}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="6"><TextBlock Text="{loc:Loc Key=track_number, Fallback='TRACK NUMBER'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.TrackNumberDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="6" Grid.Column="1"><TextBlock Text="{loc:Loc Key=last_modified, Fallback='LAST MODIFIED'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ModifiedDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="7"><TextBlock Text="{loc:Loc Key=codec, Fallback='CODEC'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Codec}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="7" Grid.Column="1"><TextBlock Text="{loc:Loc Key=tag_quality, Fallback='TAG QUALITY'}" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.MetadataQualityStatus}"/></StackPanel>
               </Grid>
               <TextBlock Text="{Binding AudioInspection.MetadataWarnings}" Foreground="#E7B86C"
                          IsVisible="{Binding AudioInspection.HasMetadataWarnings}" TextWrapping="Wrap"/>
@@ -408,27 +409,27 @@
 <Grid Grid.Row="0" Grid.Column="1" Margin="28" IsVisible="{Binding IsLibraryToolsSection}">
       <Grid RowDefinitions="Auto,Auto,*">
         <StackPanel Spacing="4">
-          <TextBlock Text="Audio Library Tools" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="Find exact duplicates, unavailable files and incomplete metadata. Nothing is deleted or modified by an audit."
+          <TextBlock Text="{loc:Loc Key=audio_library_tools, Fallback='Audio Library Tools'}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="{loc:Loc Key=library_audit_explain, Fallback='Find exact duplicates, unavailable files and incomplete metadata. Nothing is deleted or modified by an audit.'}"
                      Foreground="#A7A7A7" TextWrapping="Wrap"/>
         </StackPanel>
         <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="16" Margin="0,18,0,12">
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Run full library audit" Command="{Binding RunLibraryAuditCommand}"
+              <Button Content="{loc:Loc Key=run_full_library_audit, Fallback='Run full library audit'}" Command="{Binding RunLibraryAuditCommand}"
                       IsEnabled="{Binding !IsAuditingLibrary}" Padding="16,9"/>
-              <Button Content="Cancel" Command="{Binding CancelLibraryAuditCommand}"
+              <Button Content="{loc:Loc Key=cancel, Fallback='Cancel'}" Command="{Binding CancelLibraryAuditCommand}"
                       IsEnabled="{Binding IsAuditingLibrary}" Padding="16,9"/>
             </StackPanel>
             <TextBlock Text="{Binding LibraryAuditStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-            <TextBlock Text="Exact duplicate detection calculates SHA-256 hashes of complete files and may take time on large libraries. Missing or unreadable files are reported separately."
+            <TextBlock Text="{loc:Loc Key=duplicate_detection_explain, Fallback='Exact duplicate detection calculates SHA-256 hashes of complete files and may take time on large libraries. Missing or unreadable files are reported separately.'}"
                        FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12">
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
             <Grid RowDefinitions="Auto,*">
-              <TextBlock Text="EXACT DUPLICATE GROUPS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
+              <TextBlock Text="{loc:Loc Key=exact_duplicate_groups, Fallback='EXACT DUPLICATE GROUPS'}" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
               <ListBox Grid.Row="1" ItemsSource="{Binding DuplicateFileGroups}" Background="Transparent" BorderThickness="0">
                 <ListBox.ItemTemplate><DataTemplate>
                   <Border Background="#292929" CornerRadius="7" Padding="10" Margin="0,3">
@@ -448,7 +449,7 @@
           </Border>
           <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
             <Grid RowDefinitions="Auto,*">
-              <TextBlock Text="AUDIT FINDINGS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
+              <TextBlock Text="{loc:Loc Key=audit_findings, Fallback='AUDIT FINDINGS'}" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
               <ListBox Grid.Row="1" ItemsSource="{Binding LibraryAuditIssues}" Background="Transparent" BorderThickness="0">
               <ListBox.ItemTemplate><DataTemplate>
                 <Border Background="#292929" CornerRadius="7" Padding="10" Margin="0,3">
@@ -471,15 +472,15 @@
 <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,*,*" Margin="28" IsVisible="{Binding IsStatisticsSection}">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="4">
-          <TextBlock Text="Statistics" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="Your listening habits, measured over time." Foreground="#A7A7A7"/>
+          <TextBlock Text="{loc:Loc Key=statistics, Fallback='Statistics'}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="{loc:Loc Key=listening_habits_over_time, Fallback='Your listening habits, measured over time.'}" Foreground="#A7A7A7"/>
         </StackPanel>
-        <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshStatisticsCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="{loc:Loc Key=refresh, Fallback='↻ Refresh'}" Command="{Binding RefreshStatisticsCommand}" VerticalAlignment="Center"/>
       </Grid>
 
       <Border Grid.Row="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16" Margin="0,18,0,12">
         <StackPanel Spacing="5">
-          <TextBlock Text="ALL-TIME LISTENING" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+          <TextBlock Text="{loc:Loc Key=all_time_listening, Fallback='ALL-TIME LISTENING'}" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
           <TextBlock Text="{Binding StatisticsSummary}" FontSize="19" FontWeight="SemiBold"/>
           <TextBlock Text="{Binding StatisticsStatus}" FontSize="11" Foreground="#A7A7A7"/>
         </StackPanel>
@@ -488,7 +489,7 @@
       <Border Grid.Row="2" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14" Margin="0,0,0,12">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="LISTENING CALENDAR" FontWeight="Bold" FontSize="12"/>
+            <TextBlock Text="{loc:Loc Key=listening_calendar, Fallback='LISTENING CALENDAR'}" FontWeight="Bold" FontSize="12"/>
             <TextBlock Grid.Column="1" Text="{Binding StatisticsRangeLabel}" FontSize="11" Foreground="#A7A7A7"/>
           </Grid>
           <ItemsControl ItemsSource="{Binding DailyActivity}">
@@ -503,14 +504,14 @@
               </Border>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="Each tile shows plays for that local calendar day. The bar is capped visually at 10 plays." FontSize="10" Foreground="#888888"/>
+          <TextBlock Text="{loc:Loc Key=statistics_calendar_explain, Fallback='Each tile shows plays for that local calendar day. The bar is capped visually at 10 plays.'}" FontSize="10" Foreground="#888888"/>
         </StackPanel>
       </Border>
 
       <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="12">
         <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
           <StackPanel Spacing="8">
-            <TextBlock Text="TOP TRACKS" FontWeight="Bold" FontSize="12"/>
+            <TextBlock Text="{loc:Loc Key=top_tracks, Fallback='TOP TRACKS'}" FontWeight="Bold" FontSize="12"/>
             <ItemsControl ItemsSource="{Binding TopTracks}">
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -526,7 +527,7 @@
         </Border>
         <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
           <StackPanel Spacing="8">
-            <TextBlock Text="TOP ARTISTS" FontWeight="Bold" FontSize="12"/>
+            <TextBlock Text="{loc:Loc Key=top_artists, Fallback='TOP ARTISTS'}" FontWeight="Bold" FontSize="12"/>
             <ItemsControl ItemsSource="{Binding TopArtists}">
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -543,27 +544,27 @@
     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*" Margin="28" IsVisible="{Binding IsWrappedSection}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <StackPanel Spacing="4">
-          <TextBlock Text="OBLIFY Wrapped" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="A personal recap of the music you actually listened to." Foreground="#A7A7A7"/>
+          <TextBlock Text="{loc:Loc Key=oblify_wrapped, Fallback='OBLIFY Wrapped'}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="{loc:Loc Key=personal_music_recap, Fallback='A personal recap of the music you actually listened to.'}" Foreground="#A7A7A7"/>
         </StackPanel>
-        <Button Grid.Column="1" Content="Export PNG" Command="{Binding ExportWrappedPngCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <Button Grid.Column="2" Content="Export PDF" Command="{Binding ExportWrappedPdfCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <Button Grid.Column="3" Content="↻ Refresh" Command="{Binding RefreshWrappedCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="{loc:Loc Key=export_png, Fallback='Export PNG'}" Command="{Binding ExportWrappedPngCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="2" Content="{loc:Loc Key=export_pdf, Fallback='Export PDF'}" Command="{Binding ExportWrappedPdfCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="3" Content="{loc:Loc Key=refresh, Fallback='↻ Refresh'}" Command="{Binding RefreshWrappedCommand}" VerticalAlignment="Center"/>
       </Grid>
 
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="14" Margin="0,18,0,0">
           <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
-            <Button Content="Monthly" Command="{Binding ShowMonthlyWrappedCommand}"/>
-            <Button Grid.Column="1" Content="Yearly" Command="{Binding ShowYearlyWrappedCommand}"/>
+            <Button Content="{loc:Loc Key=monthly, Fallback='Monthly'}" Command="{Binding ShowMonthlyWrappedCommand}"/>
+            <Button Grid.Column="1" Content="{loc:Loc Key=yearly, Fallback='Yearly'}" Command="{Binding ShowYearlyWrappedCommand}"/>
             <TextBlock Grid.Column="2" Text="{Binding WrappedTitle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-            <Button Grid.Column="3" Content="←" Command="{Binding PreviousWrappedPeriodCommand}" ToolTip.Tip="Previous period"/>
-            <Button Grid.Column="4" Content="→" Command="{Binding NextWrappedPeriodCommand}" IsEnabled="{Binding CanGoToNextWrappedPeriod}" ToolTip.Tip="Next period"/>
+            <Button Grid.Column="3" Content="←" Command="{Binding PreviousWrappedPeriodCommand}" ToolTip.Tip="{loc:Loc Key=previous_period, Fallback='Previous period'}"/>
+            <Button Grid.Column="4" Content="→" Command="{Binding NextWrappedPeriodCommand}" IsEnabled="{Binding CanGoToNextWrappedPeriod}" ToolTip.Tip="{loc:Loc Key=next_period, Fallback='Next period'}"/>
           </Grid>
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="22">
             <StackPanel Spacing="8">
-              <TextBlock Text="YOUR LISTENING STORY" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=your_listening_story, Fallback='YOUR LISTENING STORY'}" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
               <TextBlock Text="{Binding WrappedSummary}" FontSize="25" FontWeight="Bold" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding WrappedUniqueSummary}" Foreground="#B8B8B8"/>
               <TextBlock Text="{Binding WrappedStatus}" FontSize="11" Foreground="#888888"/>
@@ -573,19 +574,19 @@
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
             <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
               <StackPanel Spacing="6">
-                <TextBlock Text="PEAK DAY" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{loc:Loc Key=peak_day, Fallback='PEAK DAY'}" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
                 <TextBlock Text="{Binding WrappedPeakDay}" FontSize="17" FontWeight="SemiBold"/>
               </StackPanel>
             </Border>
             <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
               <StackPanel Spacing="6">
-                <TextBlock Text="MOST ACTIVE HOUR" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{loc:Loc Key=most_active_hour, Fallback='MOST ACTIVE HOUR'}" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
                 <TextBlock Text="{Binding WrappedPeakHour}" FontSize="17" FontWeight="SemiBold"/>
               </StackPanel>
             </Border>
             <Border Grid.Column="2" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
               <StackPanel Spacing="6">
-                <TextBlock Text="YOUR TOP TRACK" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{loc:Loc Key=your_top_track, Fallback='YOUR TOP TRACK'}" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
                 <TextBlock Text="{Binding WrappedTopTrackShare}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
@@ -593,7 +594,7 @@
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16">
             <StackPanel Spacing="6">
-              <TextBlock Text="PERIOD VS PREVIOUS" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <TextBlock Text="{loc:Loc Key=period_vs_previous, Fallback='PERIOD VS PREVIOUS'}" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
               <TextBlock Text="{Binding WrappedComparisonSummary}" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding WrappedComparisonStatus}" FontSize="11" Foreground="#A7A7A7"/>
             </StackPanel>
@@ -601,7 +602,7 @@
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock Text="MUSIC DNA" FontSize="12" FontWeight="Bold"/>
+              <TextBlock Text="{loc:Loc Key=music_dna, Fallback='MUSIC DNA'}" FontSize="12" FontWeight="Bold"/>
               <TextBlock Text="{Binding WrappedMusicDna}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
               <ItemsControl ItemsSource="{Binding WrappedTopGenres}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -617,7 +618,7 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
             <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
               <StackPanel Spacing="8">
-                <TextBlock Text="TOP TRACKS" FontSize="12" FontWeight="Bold"/>
+                <TextBlock Text="{loc:Loc Key=top_tracks, Fallback='TOP TRACKS'}" FontSize="12" FontWeight="Bold"/>
                 <ItemsControl ItemsSource="{Binding WrappedTopTracks}">
                   <ItemsControl.ItemTemplate><DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -633,7 +634,7 @@
             </Border>
             <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
               <StackPanel Spacing="8">
-                <TextBlock Text="TOP ARTISTS" FontSize="12" FontWeight="Bold"/>
+                <TextBlock Text="{loc:Loc Key=top_artists, Fallback='TOP ARTISTS'}" FontSize="12" FontWeight="Bold"/>
                 <ItemsControl ItemsSource="{Binding WrappedTopArtists}">
                   <ItemsControl.ItemTemplate><DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -648,7 +649,7 @@
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
             <StackPanel Spacing="8">
-              <TextBlock Text="TOP ALBUMS" FontSize="12" FontWeight="Bold"/>
+              <TextBlock Text="{loc:Loc Key=top_albums, Fallback='TOP ALBUMS'}" FontSize="12" FontWeight="Bold"/>
               <ItemsControl ItemsSource="{Binding WrappedTopAlbums}">
                 <ItemsControl.ItemTemplate><DataTemplate>
                   <Grid ColumnDefinitions="*,Auto" Margin="0,3">
@@ -669,42 +670,51 @@
     <Grid Grid.Row="0" Grid.Column="1" Margin="32" IsVisible="{Binding IsSettingsSection}">
       <ScrollViewer>
         <StackPanel Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
-          <TextBlock Text="Settings" FontSize="30" FontWeight="Bold"/>
-          <TextBlock Text="Privacy, data safety and application preferences." Foreground="#A7A7A7"/>
+          <TextBlock Text="{loc:Loc Key=settings, Fallback='Settings'}" FontSize="30" FontWeight="Bold"/>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{loc:Loc Key=language, Fallback='LANGUAGE'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=language_description, Fallback='Choose the OBLIFY interface language.'}" TextWrapping="Wrap"/>
+              <ComboBox Width="180" HorizontalAlignment="Left" ItemsSource="{Binding AvailableLanguages}"
+                        SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"/>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="{loc:Loc Key=privacy_data_safety_preferences, Fallback='Privacy, data safety and application preferences.'}" Foreground="#A7A7A7"/>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="10">
-              <TextBlock Text="DISCORD RICH PRESENCE" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
-              <TextBlock Text="Show the currently playing track, artist and album in your Discord profile, including the remaining-time indicator." TextWrapping="Wrap"/>
-              <CheckBox Content="Enable Discord Rich Presence" IsChecked="{Binding IsDiscordRpcEnabled}" IsEnabled="{Binding IsDiscordRpcConfigured}"/>
+              <TextBlock Text="{loc:Loc Key=discord_rich_presence, Fallback='DISCORD RICH PRESENCE'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=discord_presence_explain, Fallback='Show the currently playing track, artist and album in your Discord profile, including the remaining-time indicator.'}" TextWrapping="Wrap"/>
+              <CheckBox Content="{loc:Loc Key=enable_discord_rich_presence, Fallback='Enable Discord Rich Presence'}" IsChecked="{Binding IsDiscordRpcEnabled}" IsEnabled="{Binding IsDiscordRpcConfigured}"/>
               <TextBlock Text="{Binding DiscordRpcStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <TextBlock Text="To enable it, create an OBLIFY application in the Discord Developer Portal, copy its Application ID, then set OBLIFY_DISCORD_CLIENT_ID and restart OBLIFY. Optional: set OBLIFY_DISCORD_LARGE_IMAGE_KEY to the name of an image asset uploaded to your Discord application." FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+              <TextBlock Text="{loc:Loc Key=discord_setup_instructions, Fallback='To enable it, create an OBLIFY application in the Discord Developer Portal, copy its Application ID, then set OBLIFY_DISCORD_CLIENT_ID and restart OBLIFY. Optional: set OBLIFY_DISCORD_LARGE_IMAGE_KEY to the name of an image asset uploaded to your Discord application.'}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="12">
-              <TextBlock Text="LOCAL DATA" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
-              <TextBlock Text="Your library, playlists, favorites and listening history are stored in a local SQLite database on this device." TextWrapping="Wrap"/>
-              <Button Content="Create database backup" Command="{Binding CreateDatabaseBackupCommand}"
+              <TextBlock Text="{loc:Loc Key=local_data, Fallback='LOCAL DATA'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=local_data_explain, Fallback='Your library, playlists, favorites and listening history are stored in a local SQLite database on this device.'}" TextWrapping="Wrap"/>
+              <Button Content="{loc:Loc Key=create_database_backup, Fallback='Create database backup'}" Command="{Binding CreateDatabaseBackupCommand}"
                       IsEnabled="{Binding !IsCreatingBackup}" HorizontalAlignment="Left" Padding="16,9"/>
               <TextBlock Text="{Binding BackupStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
               <Separator/>
-              <TextBlock Text="RESTORE A BACKUP" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
-              <TextBlock Text="Restoring replaces the current library, playlists, favorites, history and player state. A safety backup of the current database is created automatically first."
+              <TextBlock Text="{loc:Loc Key=restore_a_backup, Fallback='RESTORE A BACKUP'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=restore_explain, Fallback='Restoring replaces the current library, playlists, favorites, history and player state. A safety backup of the current database is created automatically first.'}"
                          TextWrapping="Wrap"/>
-              <CheckBox Content="I understand that the current local database will be replaced"
+              <CheckBox Content="{loc:Loc Key=confirm_database_replace, Fallback='I understand that the current local database will be replaced'}"
                         IsChecked="{Binding IsRestoreConfirmed}"/>
-              <Button Content="Choose backup and restore…" Click="RestoreBackup_Click"
+              <Button Content="{loc:Loc Key=choose_backup_restore, Fallback='Choose backup and restore…'}" Click="RestoreBackup_Click"
                       IsEnabled="{Binding IsRestoreConfirmed}" HorizontalAlignment="Left" Padding="16,9"/>
-              <TextBlock Text="Only restore backups created by OBLIFY. The selected file is integrity-checked before use."
+              <TextBlock Text="{loc:Loc Key=restore_only_oblify_backups, Fallback='Only restore backups created by OBLIFY. The selected file is integrity-checked before use.'}"
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
-              <TextBlock Text="Backups are saved to Documents/OBLIFY/Backups. The backup is checked for SQLite integrity before it is kept."
+              <TextBlock Text="{loc:Loc Key=backup_location, Fallback='Backups are saved to Documents/OBLIFY/Backups. The backup is checked for SQLite integrity before it is kept.'}"
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="12">
-              <TextBlock Text="AUDIO OUTPUT" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
-              <TextBlock Text="Choose where OBLIFY sends audio. The system default is recommended unless you need a specific device."
+              <TextBlock Text="{loc:Loc Key=audio_output, Fallback='AUDIO OUTPUT'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{loc:Loc Key=choose_audio_output, Fallback='Choose where OBLIFY sends audio. The system default is recommended unless you need a specific device.'}"
                          TextWrapping="Wrap"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <ComboBox ItemsSource="{Binding AudioOutputDevices}"
@@ -717,11 +727,11 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshAudioOutputDevicesCommand}"
+                <Button Grid.Column="1" Content="{loc:Loc Key=refresh, Fallback='↻ Refresh'}" Command="{Binding RefreshAudioOutputDevicesCommand}"
                         IsEnabled="{Binding !IsRefreshingAudioDevices}"/>
               </Grid>
               <TextBlock Text="{Binding AudioOutputStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <TextBlock Text="If a selected device disappears, OBLIFY attempts to resume the current track through the system default output. Device enumeration depends on the audio backend."
+              <TextBlock Text="{loc:Loc Key=audio_output_recovery_explain, Fallback='If a selected device disappears, OBLIFY attempts to resume the current track through the system default output. Device enumeration depends on the audio backend.'}"
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
@@ -729,10 +739,10 @@
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="APPLICATION UPDATES" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+                  <TextBlock Text="{loc:Loc Key=application_updates, Fallback='APPLICATION UPDATES'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
                   <TextBlock Text="{Binding ApplicationVersion, StringFormat=Installed version · {0}}" FontSize="12" Foreground="#B8B8B8"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}"
+                <Button Grid.Column="1" Content="{loc:Loc Key=check_for_updates, Fallback='Check for updates'}" Command="{Binding CheckForUpdatesCommand}"
                         IsEnabled="{Binding !IsCheckingForUpdates}" VerticalAlignment="Center"/>
               </Grid>
               <TextBlock Text="{Binding UpdateStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
@@ -741,7 +751,7 @@
                       IsVisible="{Binding HasUpdateAvailable}"
                       IsEnabled="{Binding !IsDownloadingUpdate}"
                       HorizontalAlignment="Left" Padding="16,9"/>
-              <TextBlock Text="Updates are downloaded from official OBLIFY GitHub releases and verified with SHA-256. OBLIFY then closes, safely replaces its application files and restarts automatically — no uninstall or setup wizard. Your library, playlists, history and settings stay untouched."
+              <TextBlock Text="{loc:Loc Key=updates_explain, Fallback='Updates are downloaded from official OBLIFY GitHub releases and verified with SHA-256. OBLIFY then closes, safely replaces its application files and restarts automatically — no uninstall or setup wizard. Your library, playlists, history and settings stay untouched.'}"
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
@@ -751,7 +761,7 @@
 
     <Border Grid.Row="0" Grid.Column="2" Background="#181818" Padding="20" IsVisible="{Binding IsRightPanelOpen}">
       <StackPanel Spacing="12">
-        <TextBlock Text="NOW PLAYING" FontSize="12" Foreground="#A7A7A7"/>
+        <TextBlock Text="{loc:Loc Key=now_playing, Fallback='NOW PLAYING'}" FontSize="12" Foreground="#A7A7A7"/>
         <Border Height="220" Background="#292929" CornerRadius="8" ClipToBounds="True">
           <Grid>
             <TextBlock Text="♫" FontSize="64" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#A970FF"/>
@@ -762,10 +772,10 @@
         <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='Choose a track from your library'}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
         <Separator Margin="0,12"/>
         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-          <TextBlock Text="PLAYBACK QUEUE" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Shuffle" Command="{Binding ToggleShuffleCommand}" Padding="8,3"/>
+          <TextBlock Text="{loc:Loc Key=playback_queue, Fallback='PLAYBACK QUEUE'}" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="{loc:Loc Key=shuffle, Fallback='Shuffle'}" Command="{Binding ToggleShuffleCommand}" Padding="8,3"/>
           <Button Grid.Column="2" Content="{Binding RepeatMode, StringFormat=Repeat: {0}}" Command="{Binding CycleRepeatModeCommand}" Padding="8,3" Margin="4,0,0,0"/>
-          <Button Grid.Column="3" Content="Clear" Command="{Binding ClearQueueCommand}" Padding="8,3" Margin="4,0,0,0"/>
+          <Button Grid.Column="3" Content="{loc:Loc Key=clear, Fallback='Clear'}" Command="{Binding ClearQueueCommand}" Padding="8,3" Margin="4,0,0,0"/>
         </Grid>
         <ScrollViewer MaxHeight="300">
           <ItemsControl ItemsSource="{Binding QueueTracks}">
@@ -783,7 +793,7 @@
           </ItemsControl>
         </ScrollViewer>
         <Separator Margin="0,12"/>
-        <TextBlock Text="LIKED SONGS" FontSize="12" Foreground="#A7A7A7"/>
+        <TextBlock Text="{loc:Loc Key=liked_songs, Fallback='LIKED SONGS'}" FontSize="12" Foreground="#A7A7A7"/>
         <ScrollViewer MaxHeight="130">
           <ItemsControl ItemsSource="{Binding FavoriteTracks}">
             <ItemsControl.ItemTemplate><DataTemplate>
@@ -792,7 +802,7 @@
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="♥" Padding="6,2" ToolTip.Tip="Remove from Liked Songs"
+                <Button Grid.Column="1" Content="♥" Padding="6,2" ToolTip.Tip="{loc:Loc Key=remove_from_liked_songs, Fallback='Remove from Liked Songs'}"
                         Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
                 <Button Grid.Column="2" Content="▶" Padding="6,2" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
               </Grid>
@@ -801,7 +811,7 @@
         </ScrollViewer>
         <Separator Margin="0,8"/>
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="RECENTLY PLAYED" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+          <TextBlock Text="{loc:Loc Key=recently_played, Fallback='RECENTLY PLAYED'}" FontSize="12" Foreground="#A7A7A7" VerticalAlignment="Center"/>
           <Button Grid.Column="1" Content="↻" Padding="5,2" Command="{Binding RefreshListeningHistoryCommand}"/>
         </Grid>
         <ScrollViewer MaxHeight="150">
@@ -830,13 +840,13 @@
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <Button Content="|◀" Command="{Binding PreviousCommand}"/>
-          <Button Content="Pause" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding IsPlaying}"/>
-          <Button Content="Play" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding !IsPlaying}"/>
+          <Button Content="{loc:Loc Key=pause, Fallback='Pause'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding IsPlaying}"/>
+          <Button Content="{loc:Loc Key=play, Fallback='Play'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding !IsPlaying}"/>
           <Button Content="▶|" Command="{Binding NextCommand}"/>
-          <Button Content="Stop" Command="{Binding StopCommand}"/>
+          <Button Content="{loc:Loc Key=stop, Fallback='Stop'}" Command="{Binding StopCommand}"/>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" VerticalAlignment="Center">
-          <TextBlock Text="Volume" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+          <TextBlock Text="{loc:Loc Key=volume, Fallback='Volume'}" Foreground="#A7A7A7" VerticalAlignment="Center"/>
           <Slider Width="110" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" ValueChanged="VolumeSlider_ValueChanged"/>
           <TextBlock Text="{Binding VolumePercent, StringFormat={}{0:0}%}" VerticalAlignment="Center"/>
         </StackPanel>
