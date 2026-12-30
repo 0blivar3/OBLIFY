@@ -87,6 +87,7 @@ public partial class MainWindowViewModel : ObservableObject
         await LoadLibraryFoldersAsync();
         await LoadPlaylistsAsync();
         await LoadUserMusicDataAsync();
+        await LoadStatisticsAsync();
         await RestorePlayerStateAsync();
         RefreshQueue();
     }
