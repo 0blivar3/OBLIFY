@@ -117,6 +117,9 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
                     WHERE rowid = h."Id" AND "ListeningHistoryFts" MATCH {ftsQuery}
                 )
                 """).AsNoTracking();
+        if (!string.IsNullOrEmpty(normalizedSearch) && string.IsNullOrEmpty(ftsQuery))
+            query = query.Where(entry => entry.TrackTitle.Contains(normalizedSearch) ||
+                entry.TrackArtist.Contains(normalizedSearch) || entry.TrackAlbum.Contains(normalizedSearch));
         if (fromDate is not null)
         {
             var localStart = DateTime.SpecifyKind(fromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
@@ -163,6 +166,11 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         {
             sqlConditions.Add($"EXISTS (SELECT 1 FROM \"ListeningHistoryFts\" WHERE rowid = \"ListeningHistory\".\"Id\" AND \"ListeningHistoryFts\" MATCH {{{sqlParameters.Count}}})");
             sqlParameters.Add(ftsQuery);
+        }
+        else if (!string.IsNullOrEmpty(normalizedSearch))
+        {
+            sqlConditions.Add($"(instr(\"TrackTitle\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackArtist\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackAlbum\", {{{sqlParameters.Count}}}) > 0)");
+            sqlParameters.Add(normalizedSearch);
         }
         var whereSql = sqlConditions.Count == 0 ? "1 = 1" : string.Join(" AND ", sqlConditions);
         var limitIndex = sqlParameters.Count;
