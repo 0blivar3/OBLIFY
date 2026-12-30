@@ -113,5 +113,7 @@ OBLIFY can optionally show the currently playing track, artist and album in Disc
 2. Copy its **Application ID**.
 3. Set the `OBLIFY_DISCORD_CLIENT_ID` environment variable to that ID, then restart OBLIFY.
 4. Keep the Discord desktop client running.
+5. Use **Enable Discord Rich Presence** in OBLIFY Settings to hide or show the activity without restarting.
+6. Optionally upload a square OBLIFY logo under Rich Presence Art Assets in the Developer Portal, then set `OBLIFY_DISCORD_LARGE_IMAGE_KEY` to that asset key and restart OBLIFY.
 
-The integration publishes track title, artist and album as the Rich Presence activity. It does not upload local audio files or disclose their file paths. Custom application artwork can be configured in the Discord application.
+The integration publishes track title, artist and album as the Rich Presence activity, with a remaining-time indicator while playing. The timer is cleared while paused. It does not upload local audio files, artwork, or disclose file paths. Discord requires artwork to be uploaded as an application asset; OBLIFY can display an optional configured large-image asset using `OBLIFY_DISCORD_LARGE_IMAGE_KEY`.
