@@ -56,7 +56,7 @@ public sealed class DiscordPresenceService : IDisposable
         }
     }
 
-    public void Update(Track? track, bool isPlaying)
+    public void Update(Track? track, bool isPlaying, TimeSpan position, TimeSpan duration)
     {
         lock (_sync)
         {
@@ -81,8 +81,8 @@ public sealed class DiscordPresenceService : IDisposable
                         LargeImageKey = Limit(_largeImageKey, 32),
                         LargeImageText = "OBLIFY Music Player"
                     },
-                    Timestamps = isPlaying && track.Duration > TimeSpan.Zero
-                        ? Timestamps.FromTimeSpan(track.Duration)
+                    Timestamps = isPlaying && duration > position
+                        ? Timestamps.FromTimeSpan(duration - position)
                         : null
                 });
             }
