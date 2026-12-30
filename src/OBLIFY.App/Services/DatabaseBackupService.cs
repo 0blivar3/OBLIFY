@@ -77,12 +77,18 @@ public sealed class DatabaseBackupService(
             throw new FileNotFoundException("The selected backup file does not exist.", fullBackupPath);
 
         await ValidateBackupAsync(fullBackupPath, cancellationToken);
-        var safetyDirectory = Path.Combine(Path.GetDirectoryName(fullBackupPath)!, "OBLIFY-Safety");
-        var safetyBackupPath = await CreateBackupAsync(safetyDirectory, cancellationToken);
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var connectionString = db.Database.GetConnectionString()
             ?? throw new InvalidOperationException("Could not resolve the active database connection string.");
+        var activeDatabasePath = new SqliteConnectionStringBuilder(connectionString).DataSource;
+        if (!string.IsNullOrWhiteSpace(activeDatabasePath) && activeDatabasePath != ":memory:" &&
+            string.Equals(Path.GetFullPath(activeDatabasePath), fullBackupPath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidOperationException("The selected backup is the active database file. Choose a separate backup instead.");
+
+        var safetyDirectory = Path.Combine(Path.GetDirectoryName(fullBackupPath)!, "OBLIFY-Safety");
+        var safetyBackupPath = await CreateBackupAsync(safetyDirectory, cancellationToken);
         await db.Database.CloseConnectionAsync();
 
         try
