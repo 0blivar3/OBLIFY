@@ -18,6 +18,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     public PlaybackQueue Queue { get; }
 
     public event Action<Track?>? CurrentTrackChanged;
+    public event Action? QueueChanged;
     public event Action<string>? PlaybackError;
 
     public PlaybackController(
@@ -50,6 +51,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         {
             Interlocked.Increment(ref _playbackGeneration);
             Queue.Replace(tracks, startIndex);
+            QueueChanged?.Invoke();
             await StartCurrentAsync(cancellationToken);
         }
         finally
@@ -95,6 +97,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             Interlocked.Increment(ref _playbackGeneration);
             if (Queue.Next() is not null)
                 await StartCurrentAsync(cancellationToken);
+            QueueChanged?.Invoke();
         }
         finally
         {
@@ -111,6 +114,73 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             Interlocked.Increment(ref _playbackGeneration);
             if (Queue.Previous() is not null)
                 await StartCurrentAsync(cancellationToken);
+            QueueChanged?.Invoke();
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
+    }
+
+    public void Enqueue(Track track)
+    {
+        ThrowIfDisposed();
+        Queue.Enqueue(track);
+        QueueChanged?.Invoke();
+    }
+
+    public void EnqueueRange(IEnumerable<Track> tracks)
+    {
+        ThrowIfDisposed();
+        Queue.EnqueueRange(tracks);
+        QueueChanged?.Invoke();
+    }
+
+    public async Task RemoveFromQueueAsync(int index, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            var wasCurrent = index == Queue.CurrentIndex;
+            if (Queue.RemoveAt(index) is null) return;
+            QueueChanged?.Invoke();
+            if (wasCurrent)
+            {
+                if (Queue.Current is not null)
+                    await StartCurrentAsync(cancellationToken);
+                else
+                {
+                    await _audioEngine.StopAsync(cancellationToken);
+                    CurrentTrackChanged?.Invoke(null);
+                }
+            }
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
+    }
+
+    public bool MoveQueueItem(int oldIndex, int newIndex)
+    {
+        ThrowIfDisposed();
+        var moved = Queue.Move(oldIndex, newIndex);
+        if (moved) QueueChanged?.Invoke();
+        return moved;
+    }
+
+    public async Task ClearQueueAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref _playbackGeneration);
+            Queue.Clear();
+            await _audioEngine.StopAsync(cancellationToken);
+            CurrentTrackChanged?.Invoke(null);
+            QueueChanged?.Invoke();
         }
         finally
         {
