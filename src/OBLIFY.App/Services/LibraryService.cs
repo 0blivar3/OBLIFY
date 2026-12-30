@@ -6,7 +6,7 @@ using OBLIFY.Infrastructure.Library;
 
 namespace OBLIFY.App.Services;
 
-public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Failed, int Removed, bool IsComplete);
+public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Relinked, int Failed, int Removed, bool IsComplete);
 
 /// <summary>Persists scanned tracks and registered library source folders.</summary>
 public sealed class LibraryService(
@@ -177,7 +177,7 @@ public sealed class LibraryService(
             "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Relinked} saved references restored, {Failed} skipped.",
             normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, relinked, scanResult.Failed);
 
-        return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, scanResult.Failed, removed, scanResult.IsComplete);
+        return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, relinked, scanResult.Failed, removed, scanResult.IsComplete);
     }
 
     private static async Task<int> RelinkUnambiguousReferencesAsync(
