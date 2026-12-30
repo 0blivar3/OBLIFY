@@ -260,8 +260,10 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             var byId = availableTracks.GroupBy(x => x.Id).ToDictionary(x => x.Key, x => x.First());
             var ids = UserMusicDataService.DeserializeQueueIds(state.QueueTrackIdsJson);
             var restoredQueue = ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
-            var currentIndex = state.CurrentTrackId is Guid currentId
-                ? restoredQueue.FindIndex(x => x.Id == currentId) : -1;
+            var currentIndex = state.CurrentQueueIndex >= 0 && state.CurrentQueueIndex < restoredQueue.Count
+                && (state.CurrentTrackId is null || restoredQueue[state.CurrentQueueIndex].Id == state.CurrentTrackId)
+                    ? state.CurrentQueueIndex
+                    : state.CurrentTrackId is Guid currentId ? restoredQueue.FindIndex(x => x.Id == currentId) : -1;
             if (currentIndex < 0 && restoredQueue.Count > 0) currentIndex = 0;
 
             Queue.Replace(restoredQueue, currentIndex);
@@ -288,7 +290,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     {
         try
         {
-            await _userMusicData.SavePlayerStateAsync(Queue.Tracks.Select(x => x.Id), Queue.Current?.Id,
+            await _userMusicData.SavePlayerStateAsync(Queue.Tracks.Select(x => x.Id), Queue.Current?.Id, Queue.CurrentIndex,
                 _pendingRestorePosition ?? _audioEngine.Position, _audioEngine.Volume * 100, Queue.ShuffleEnabled, (int)Queue.RepeatMode,
                 cancellationToken);
         }
