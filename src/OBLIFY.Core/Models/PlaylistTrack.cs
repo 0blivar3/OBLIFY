@@ -5,7 +5,7 @@ public sealed record PlaylistTrack
 {
     public Guid PlaylistId { get; init; }
     public Guid TrackId { get; init; }
-    public int Position { get; init; }
+    public int Position { get; set; }
     public DateTimeOffset DateAddedUtc { get; init; } = DateTimeOffset.UtcNow;
     public Playlist? Playlist { get; init; }
     public Track? Track { get; init; }
