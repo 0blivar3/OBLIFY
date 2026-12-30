@@ -101,6 +101,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["restore_only_oblify_backups"] = "Восстанавливайте только копии, созданные OBLIFY. Перед использованием файл проверяется на целостность.",
         ["backup_location"] = "Копии сохраняются в Documents/OBLIFY/Backups. Перед сохранением проверяется целостность SQLite.",
         ["audio_quality_mode"] = "РЕЖИМ КАЧЕСТВА ЗВУКА",
+        ["use_wasapi_exclusive"] = "Использовать WASAPI Exclusive (Windows)",
+        ["audio_output_restart_required"] = "Перезапустите OBLIFY, чтобы применить изменение аудиовывода.",
         ["exclusive_audio_mode"] = "WASAPI Exclusive — прямой вывод без системного микшера Windows.",
         ["exclusive_audio_explain"] = "В Windows OBLIFY использует эксклюзивный режим WASAPI. Программная громкость зафиксирована на 100%, чтобы не изменять сигнал. Регулируйте громкость на ЦАП, усилителе или самом устройстве. Поддержка исходной частоты и разрядности зависит от декодера, драйвера и аудиоустройства; абсолютная гарантия Bit-Perfect для всех файлов невозможна.",
         ["hardware_volume_note"] = "Громкость регулируется на устройстве вывода.",
