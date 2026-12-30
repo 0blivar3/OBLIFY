@@ -239,9 +239,10 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
             {
                 var track = _currentTrack;
                 var selectedDevice = _selectedAudioOutputDeviceId;
-                if (track is null || selectedDevice is null)
+                if (selectedDevice is null)
                 {
-                    PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
+                    if (track is not null)
+                        PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
                     return;
                 }
 
@@ -250,6 +251,16 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
                         device.Id, selectedDevice, StringComparison.Ordinal)))
                 {
                     PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
+                    return;
+                }
+
+                if (track is null)
+                {
+                    _mediaPlayer.SetOutputDevice(null!);
+                    _selectedAudioOutputDeviceId = null;
+                    StopDeviceMonitor();
+                    AudioOutputRecovered?.Invoke(
+                        "The selected audio device became unavailable. The system default output is now selected.");
                     return;
                 }
 
