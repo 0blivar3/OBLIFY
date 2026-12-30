@@ -11,8 +11,14 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     public async Task<IReadOnlyList<Track>> GetFavoritesAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var favorites = await db.TrackFavorites.AsNoTracking().Include(x => x.Track).ToListAsync(cancellationToken);
-        return favorites.OrderByDescending(x => x.AddedAtUtc).Select(x => x.Track!).ToList();
+        var favorites = await db.TrackFavorites.AsNoTracking().ToListAsync(cancellationToken);
+        var ids = favorites.Select(item => item.TrackId).ToArray();
+        var tracks = await db.Tracks.AsNoTracking().Where(track => ids.Contains(track.Id))
+            .ToDictionaryAsync(track => track.Id, cancellationToken);
+        return favorites.OrderByDescending(item => item.AddedAtUtc)
+            .Select(item => item with { Track = tracks.GetValueOrDefault(item.TrackId) })
+            .Select(item => item.DisplayTrack)
+            .ToList();
     }
 
     public async Task<bool> IsFavoriteAsync(Guid trackId, CancellationToken cancellationToken = default)
@@ -25,10 +31,20 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var exists = await db.Tracks.AnyAsync(x => x.Id == trackId, cancellationToken);
-        if (!exists) throw new KeyNotFoundException("Track was not found in the library.");
+        if (isFavorite && !exists) throw new KeyNotFoundException("Track was not found in the library.");
         var favorite = await db.TrackFavorites.FindAsync([trackId], cancellationToken);
         if (isFavorite && favorite is null)
-            db.TrackFavorites.Add(new TrackFavorite { TrackId = trackId });
+        {
+            var track = await db.Tracks.AsNoTracking().SingleAsync(item => item.Id == trackId, cancellationToken);
+            db.TrackFavorites.Add(new TrackFavorite
+            {
+                TrackId = trackId,
+                TrackTitle = track.Title,
+                TrackArtist = track.Artist,
+                TrackAlbum = track.Album,
+                TrackGenre = track.Genre
+            });
+        }
         else if (!isFavorite && favorite is not null)
             db.TrackFavorites.Remove(favorite);
         await db.SaveChangesAsync(cancellationToken);
