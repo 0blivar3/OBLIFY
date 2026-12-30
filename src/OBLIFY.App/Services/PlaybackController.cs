@@ -171,6 +171,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             QueueChanged?.Invoke();
             if (wasCurrent)
             {
+                Interlocked.Increment(ref _playbackGeneration);
                 if (Queue.Current is not null)
                     await StartCurrentAsync(cancellationToken);
                 else
