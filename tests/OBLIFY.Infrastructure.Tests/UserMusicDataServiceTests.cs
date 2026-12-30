@@ -97,6 +97,45 @@ public sealed class UserMusicDataServiceTests
         Assert.Equal(3, statistics.DailyActivity[0].PlayCount);
     }
 
+    [Fact]
+    public async Task WrappedAggregatesPeriodAndExcludesBoundaryEntries()
+    {
+        await using var database = new TestDatabase();
+        var firstTrack = CreateTrack() with { Genre = "Electronic" };
+        var secondTrack = CreateTrack() with
+        {
+            FilePath = "/music/second.flac",
+            Title = "Second",
+            Artist = "Another Artist",
+            Album = "Second Album",
+            Genre = "Ambient"
+        };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.AddRange(firstTrack, secondTrack);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        var end = start.AddMonths(1);
+        await service.RecordPlayAsync(firstTrack.Id, start.AddDays(2), TimeSpan.FromMinutes(4), true);
+        await service.RecordPlayAsync(firstTrack.Id, start.AddDays(3), TimeSpan.FromMinutes(2), false);
+        await service.RecordPlayAsync(secondTrack.Id, start.AddDays(4), TimeSpan.FromMinutes(1), true);
+        await service.RecordPlayAsync(secondTrack.Id, end, TimeSpan.FromMinutes(9), true);
+
+        var wrapped = await service.GetWrappedAsync(start, end);
+        Assert.Equal(3, wrapped.TotalPlays);
+        Assert.Equal(2, wrapped.UniqueTracks);
+        Assert.Equal(2, wrapped.UniqueArtists);
+        Assert.Equal(420_000, wrapped.TotalListenedMilliseconds);
+        Assert.Equal(2, wrapped.CompletedPlays);
+        Assert.Equal(2, wrapped.TopTracks[0].PlayCount);
+        Assert.Equal(2, wrapped.TopGenres.Single(x => x.Genre == "Electronic").PlayCount);
+        Assert.Equal(2, wrapped.TopAlbums.Count);
+        Assert.NotNull(wrapped.PeakDay);
+    }
+
     private static Track CreateTrack() => new()
     {
         FilePath = "/music/favorite.flac",
