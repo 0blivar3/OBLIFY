@@ -58,6 +58,75 @@ public sealed class PlaybackQueue
             _shuffleBag.Add(_tracks.Count - 1);
     }
 
+    public void EnqueueRange(IEnumerable<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        foreach (var track in tracks)
+            Enqueue(track);
+    }
+
+    public Track? RemoveAt(int index)
+    {
+        if (index < 0 || index >= _tracks.Count)
+            return null;
+
+        var removed = _tracks[index];
+        _tracks.RemoveAt(index);
+        if (_tracks.Count == 0)
+        {
+            CurrentIndex = -1;
+            _shuffleBag.Clear();
+            _shuffleHistory.Clear();
+            _shuffleCycleStarted = false;
+            return removed;
+        }
+
+        if (index < CurrentIndex)
+            CurrentIndex--;
+        else if (index == CurrentIndex)
+            CurrentIndex = Math.Min(index, _tracks.Count - 1);
+
+        ResetShuffleState();
+        return removed;
+    }
+
+    public bool Move(int oldIndex, int newIndex)
+    {
+        if (oldIndex < 0 || oldIndex >= _tracks.Count ||
+            newIndex < 0 || newIndex >= _tracks.Count)
+            return false;
+        if (oldIndex == newIndex)
+            return true;
+
+        var moving = _tracks[oldIndex];
+        _tracks.RemoveAt(oldIndex);
+        _tracks.Insert(newIndex, moving);
+
+        if (CurrentIndex == oldIndex)
+            CurrentIndex = newIndex;
+        else if (oldIndex < CurrentIndex && newIndex >= CurrentIndex)
+            CurrentIndex--;
+        else if (oldIndex > CurrentIndex && newIndex <= CurrentIndex)
+            CurrentIndex++;
+
+        ResetShuffleState();
+        return true;
+    }
+
+    public void Clear()
+    {
+        _tracks.Clear();
+        CurrentIndex = -1;
+        ResetShuffleState();
+    }
+
+    private void ResetShuffleState()
+    {
+        _shuffleBag.Clear();
+        _shuffleHistory.Clear();
+        _shuffleCycleStarted = false;
+    }
+
     public Track? Next() => Advance(reachedEnd: false);
 
     public Track? AdvanceOnEnd() => Advance(reachedEnd: true);
