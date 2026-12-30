@@ -109,14 +109,7 @@ public sealed class PlaylistServiceTests
             .Options;
         await using (var db = new OblifyDbContext(options))
         {
-            var migrationsAssembly = db.GetService<IMigrationsAssembly>();
-            var latestMigration = migrationsAssembly.CreateMigration(migrationsAssembly.Migrations.Last().Value, db.Database.ProviderName!);
-            var latestTargetModel = latestMigration.TargetModel;
-            var differ = db.GetService<IMigrationsModelDiffer>();
-            var differences = differ.GetDifferences(latestTargetModel.GetRelationalModel(), db.Model.GetRelationalModel());
-            Assert.True(differences.Count == 0,
-                "Latest migration model differs from runtime model: " +
-                string.Join(", ", differences.Select(operation => operation.GetType().Name)));
+            Assert.False(db.Database.HasPendingModelChanges(), "EF runtime model differs from the latest migration snapshot.");
             await db.Database.MigrateAsync();
         }
 
