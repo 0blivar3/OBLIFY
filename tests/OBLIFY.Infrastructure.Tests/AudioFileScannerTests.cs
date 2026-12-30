@@ -47,6 +47,10 @@ public sealed class AudioFileScannerTests
 
         Assert.Empty(result.Tracks);
         Assert.Equal(2, result.Failed);
+        Assert.Equal(2, result.DiscoveredPaths.Count);
+        Assert.Contains(Path.Combine(folder.Path, "broken.mp3"), result.DiscoveredPaths);
+        Assert.Contains(Path.Combine(folder.Path, "also-broken.flac"), result.DiscoveredPaths);
+        Assert.True(result.IsComplete);
     }
 
     [Fact]
