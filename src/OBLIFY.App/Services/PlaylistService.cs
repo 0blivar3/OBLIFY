@@ -18,10 +18,19 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
     public async Task<Playlist?> GetPlaylistAsync(Guid playlistId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Playlists.AsNoTracking()
-            .Include(playlist => playlist.Entries.OrderBy(entry => entry.Position))
-            .ThenInclude(entry => entry.Track)
-            .SingleOrDefaultAsync(playlist => playlist.Id == playlistId, cancellationToken);
+        var playlist = await db.Playlists.AsNoTracking()
+            .Include(item => item.Entries.OrderBy(entry => entry.Position))
+            .SingleOrDefaultAsync(item => item.Id == playlistId, cancellationToken);
+        if (playlist is null) return null;
+
+        var trackIds = playlist.Entries.Select(entry => entry.TrackId).Distinct().ToArray();
+        var tracks = await db.Tracks.AsNoTracking()
+            .Where(track => trackIds.Contains(track.Id))
+            .ToDictionaryAsync(track => track.Id, cancellationToken);
+        var entries = playlist.Entries.OrderBy(entry => entry.Position)
+            .Select(entry => entry with { Track = tracks.GetValueOrDefault(entry.TrackId) })
+            .ToList();
+        return playlist with { Entries = entries };
     }
 
     public async Task<Playlist> CreatePlaylistAsync(string name, string? description = null, CancellationToken cancellationToken = default)
@@ -70,14 +79,13 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
             ?? throw new KeyNotFoundException("Playlist was not found.");
 
         var existingIds = playlist.Entries.Select(entry => entry.TrackId).ToHashSet();
-        var validIds = (await db.Tracks.AsNoTracking()
+        var availableTracks = await db.Tracks.AsNoTracking()
             .Where(track => requestedIds.Contains(track.Id))
-            .Select(track => track.Id)
-            .ToListAsync(cancellationToken)).ToHashSet();
+            .ToDictionaryAsync(track => track.Id, cancellationToken);
         var nextPosition = playlist.Entries.Count == 0 ? 0 : playlist.Entries.Max(entry => entry.Position) + 1;
         var added = 0;
         // Preserve the caller-provided order; SQL IN queries do not guarantee result ordering.
-        foreach (var trackId in requestedIds.Where(validIds.Contains))
+        foreach (var trackId in requestedIds.Where(availableTracks.ContainsKey))
         {
             if (!existingIds.Add(trackId)) continue;
             db.PlaylistTracks.Add(new PlaylistTrack
@@ -85,7 +93,11 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
                 PlaylistId = playlistId,
                 TrackId = trackId,
                 Position = nextPosition++,
-                DateAddedUtc = DateTimeOffset.UtcNow
+                DateAddedUtc = DateTimeOffset.UtcNow,
+                TrackTitle = availableTracks[trackId].Title,
+                TrackArtist = availableTracks[trackId].Artist,
+                TrackAlbum = availableTracks[trackId].Album,
+                TrackGenre = availableTracks[trackId].Genre
             });
             added++;
         }
