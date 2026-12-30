@@ -25,6 +25,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly AudioTagEditor _audioTagEditor;
     private readonly AudioTagCsvImporter _audioTagCsvImporter;
     private readonly UpdateService _updateService;
+    private readonly DiscordPresenceService _discordPresenceService;
     private AvailableUpdate? _availableUpdate;
     private IReadOnlyList<AudioTagCsvRow>? _pendingCsvTagRows;
     private CancellationTokenSource? _libraryAuditCancellation;
@@ -81,6 +82,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _audioOutputStatus = "Using the system default audio output.";
     [ObservableProperty] private string _applicationVersion = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
     [ObservableProperty] private string _updateStatus = "Check GitHub for the latest OBLIFY release.";
+    [ObservableProperty] private string _discordRpcStatus = "Discord Rich Presence is not configured.";
     [ObservableProperty] private string _latestUpdateVersion = string.Empty;
     [ObservableProperty] private bool _isCheckingForUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
@@ -167,7 +169,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter, UpdateService updateService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter, UpdateService updateService, DiscordPresenceService discordPresenceService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -180,6 +182,8 @@ public partial class MainWindowViewModel : ObservableObject
         _audioTagEditor = audioTagEditor;
         _audioTagCsvImporter = audioTagCsvImporter;
         _updateService = updateService;
+        _discordPresenceService = discordPresenceService;
+        DiscordRpcStatus = _discordPresenceService.Status;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -1617,6 +1621,11 @@ public partial class MainWindowViewModel : ObservableObject
             LibraryStatus = $"Could not load library: {exception.Message}";
         }
     }
+
+    partial void OnCurrentTrackChanged(Track? value) => UpdateDiscordPresence();
+    partial void OnIsPlayingChanged(bool value) => UpdateDiscordPresence();
+
+    private void UpdateDiscordPresence() => _discordPresenceService.Update(CurrentTrack, IsPlaying);
 
     private void OnPlaybackCurrentTrackChanged(Track? track) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
