@@ -37,6 +37,7 @@ internal static class Program
                 services.AddSingleton<PlaybackController>();
                 services.AddSingleton<AudioFileScanner>();
                 services.AddSingleton<LibraryService>();
+                services.AddSingleton<PlaylistService>();
                 services.AddHostedService<DatabaseInitializer>();
             }).Build();
         _host.Start();
