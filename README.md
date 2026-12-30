@@ -54,10 +54,10 @@ The interface intentionally does not pretend that unfinished features work.
 
 ## Audio quality and output
 
-- On Windows, OBLIFY requests the LibVLC WASAPI exclusive output module. Exclusive mode bypasses the Windows shared audio mixer and can preserve the stream format when the decoder, driver and output device support it.
+- On Windows, OBLIFY enables the LibVLC WASAPI exclusive output module by default. You can disable it in Settings → Audio Quality Mode; restart OBLIFY after changing the option. Exclusive mode bypasses the Windows shared audio mixer and can preserve the stream format when the decoder, driver and output device support it.
 - Software volume is fixed at 100% on Windows in this mode. Adjust listening level on the DAC, amplifier or output device instead.
 - OBLIFY does not enable an equalizer, loudness normalization, ReplayGain or other audio effects by default.
-- Exclusive mode is not a universal Bit-Perfect guarantee. The decoder, LibVLC output module, driver and device format negotiation can still affect the resulting stream. Unsupported devices or formats may fail to start playback; use a shared-mode output path if compatibility is more important than exclusive access.
+- Exclusive mode is not a universal Bit-Perfect guarantee. The decoder, LibVLC output module, driver and device format negotiation can still affect the resulting stream. Unsupported devices or formats may fail to start playback; disable WASAPI exclusive mode in Settings if compatibility is more important than exclusive access.
 - On macOS and Linux, OBLIFY currently uses the platform's default LibVLC audio output backend; exclusive output is not currently guaranteed there.
 
 ## Technology
