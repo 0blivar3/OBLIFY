@@ -15,6 +15,8 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly PlaybackController _playbackController;
     private readonly PlaylistService _playlistService;
     private readonly UserMusicDataService _userMusicDataService;
+    private readonly WrappedExportService _wrappedExportService;
+    private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
 
@@ -88,12 +90,13 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
         _playlistService = playlistService;
         _userMusicDataService = userMusicDataService;
+        _wrappedExportService = wrappedExportService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -219,6 +222,46 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ExportWrappedPngAsync()
+    {
+        if (_currentWrappedSnapshot is null)
+        {
+            WrappedStatus = "Load a Wrapped period before exporting.";
+            return;
+        }
+
+        try
+        {
+            var path = await Task.Run(() => _wrappedExportService.ExportPng(_currentWrappedSnapshot, WrappedTitle));
+            WrappedStatus = $"PNG exported: {path}";
+        }
+        catch (Exception exception)
+        {
+            WrappedStatus = $"PNG export failed: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportWrappedPdfAsync()
+    {
+        if (_currentWrappedSnapshot is null)
+        {
+            WrappedStatus = "Load a Wrapped period before exporting.";
+            return;
+        }
+
+        try
+        {
+            var path = await Task.Run(() => _wrappedExportService.ExportPdf(_currentWrappedSnapshot, WrappedTitle));
+            WrappedStatus = $"PDF exported: {path}";
+        }
+        catch (Exception exception)
+        {
+            WrappedStatus = $"PDF export failed: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
     private async Task RefreshWrappedAsync() => await LoadWrappedAsync();
 
     private async Task LoadWrappedAsync()
@@ -245,6 +288,7 @@ public partial class MainWindowViewModel : ObservableObject
                 : periodStart.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) + " Wrapped";
 
             var snapshot = await _userMusicDataService.GetWrappedAsync(startUtc, endUtc, 5);
+            _currentWrappedSnapshot = snapshot;
             var previousStart = IsMonthlyWrapped ? periodStart.AddMonths(-1) : periodStart.AddYears(-1);
             var previousEnd = periodStart;
             var previousStartOffset = TimeZoneInfo.Local.GetUtcOffset(previousStart);
