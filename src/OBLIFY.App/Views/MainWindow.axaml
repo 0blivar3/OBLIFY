@@ -234,15 +234,23 @@
               <TextBlock Text="DAILY ACTIVITY" FontWeight="Bold" FontSize="12"/>
               <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshMusicCalendarCommand}"/>
             </Grid>
+            <ItemsControl ItemsSource="{Binding CalendarWeekdays}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Border Width="94" Margin="3,0,3,4">
+                  <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="11" Foreground="#A7A7A7"/>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
             <ItemsControl ItemsSource="{Binding CalendarDays}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate>
-                <Border Width="104" Height="96" Background="#292929" CornerRadius="7" Padding="9" Margin="3">
+                <Border Width="94" Height="84" Background="#292929" CornerRadius="7" Padding="9" Margin="3"
+                        Opacity="{Binding Opacity}">
                   <StackPanel Spacing="5">
-                    <TextBlock Text="{Binding Date, StringFormat={}{0:ddd, dd}}" FontSize="11"/>
+                    <TextBlock Text="{Binding DayLabel}" FontSize="12" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding PlayCount}" FontSize="20" FontWeight="Bold"/>
                     <TextBlock Text="{Binding UniqueTracksLabel}" FontSize="10" Foreground="#D0D0D0"/>
-                    <ProgressBar Minimum="0" Maximum="20" Value="{Binding PlayCount}" Height="5"/>
                   </StackPanel>
                 </Border>
               </DataTemplate></ItemsControl.ItemTemplate>
