@@ -41,6 +41,7 @@ b.HasIndex("TrackFilePath");
             b.Property<double>("VolumePercent").HasColumnType("REAL");
             b.Property<long>("PositionMilliseconds").HasColumnType("INTEGER");
             b.Property<int>("RepeatMode").HasColumnType("INTEGER");
+            b.Property<string>("AudioOutputDeviceId").HasMaxLength(1024).HasColumnType("TEXT");
             b.Property<bool>("ShuffleEnabled").HasColumnType("INTEGER");
             b.Property<string>("QueueTrackIdsJson").IsRequired().HasColumnType("TEXT");
             b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("TEXT");
