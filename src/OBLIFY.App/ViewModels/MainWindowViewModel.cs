@@ -17,6 +17,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly UserMusicDataService _userMusicDataService;
     private readonly WrappedExportService _wrappedExportService;
     private readonly DatabaseBackupService _databaseBackupService;
+    private readonly OBLIFY.Infrastructure.Library.AudioFileInspector _audioFileInspector;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
@@ -34,6 +35,7 @@ public partial class MainWindowViewModel : ObservableObject
     public AudioOutputDeviceInfo SystemDefaultAudioOutput { get; } = new(string.Empty, "System default");
     public ObservableCollection<ListeningHistoryEntry> FilteredListeningHistory { get; } = [];
     public ObservableCollection<DailyListeningStat> DailyActivity { get; } = [];
+    public ObservableCollection<CalendarDayStat> CalendarDays { get; } = [];
     public ObservableCollection<TrackListeningStat> TopTracks { get; } = [];
     public ObservableCollection<ArtistListeningStat> TopArtists { get; } = [];
     private readonly HashSet<Guid> _favoriteTrackIds = [];
@@ -53,6 +55,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _currentSection = "Your Library";
     [ObservableProperty] private bool _isLibrarySection = true;
     [ObservableProperty] private bool _isHistorySection;
+    [ObservableProperty] private bool _isMusicCalendarSection;
+    [ObservableProperty] private bool _isAudioInspectorSection;
     [ObservableProperty] private bool _isStatisticsSection;
     [ObservableProperty] private bool _isWrappedSection;
     [ObservableProperty] private bool _isSettingsSection;
@@ -85,6 +89,14 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _statisticsSummary = "Listening statistics will appear after you play music.";
     [ObservableProperty] private string _statisticsStatus = string.Empty;
     [ObservableProperty] private string _statisticsRangeLabel = "Last 30 days";
+    [ObservableProperty] private int _calendarMonthOffset;
+    [ObservableProperty] private string _calendarMonthTitle = DateTime.Today.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+    [ObservableProperty] private string _calendarSummary = "No listening activity recorded yet.";
+    [ObservableProperty] private string _calendarStatus = string.Empty;
+    [ObservableProperty] private Track? _selectedInspectorTrack;
+    [ObservableProperty] private AudioFileInspection? _audioInspection;
+    [ObservableProperty] private bool _isInspectingAudio;
+    [ObservableProperty] private string _audioInspectorStatus = "Choose a track to inspect its file properties.";
     [ObservableProperty] private string _historyFromDate = string.Empty;
     [ObservableProperty] private string _historyToDate = string.Empty;
     [ObservableProperty] private string _historySearchText = string.Empty;
@@ -108,7 +120,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -116,6 +128,7 @@ public partial class MainWindowViewModel : ObservableObject
         _userMusicDataService = userMusicDataService;
         _wrappedExportService = wrappedExportService;
         _databaseBackupService = databaseBackupService;
+        _audioFileInspector = audioFileInspector;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -199,6 +212,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         IsLibrarySection = value is "Your Library" or "Home" or "Search" or "Playlists" or "Liked Songs";
         IsHistorySection = value == "Listening History";
+        IsMusicCalendarSection = value == "Music Calendar";
+        IsAudioInspectorSection = value == "Audio Inspector";
+        if (IsMusicCalendarSection) _ = LoadMusicCalendarAsync();
         IsStatisticsSection = value == "Statistics";
         IsWrappedSection = value == "OBLIFY Wrapped";
         IsSettingsSection = value == "Settings";
@@ -215,6 +231,94 @@ public partial class MainWindowViewModel : ObservableObject
     {
         HistoryPageIndex = 0;
         _ = LoadHistoryPageAsync();
+    }
+
+
+    [RelayCommand]
+    private async Task PreviousCalendarMonthAsync()
+    {
+        CalendarMonthOffset--;
+        await LoadMusicCalendarAsync();
+    }
+
+    [RelayCommand]
+    private async Task NextCalendarMonthAsync()
+    {
+        if (CalendarMonthOffset < 0) CalendarMonthOffset++;
+        await LoadMusicCalendarAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshMusicCalendarAsync() => await LoadMusicCalendarAsync();
+
+    private async Task LoadMusicCalendarAsync()
+    {
+        try
+        {
+            var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(CalendarMonthOffset);
+            CalendarMonthTitle = month.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+            var days = await _userMusicDataService.GetCalendarMonthAsync(month.Year, month.Month);
+            var lookup = days.ToDictionary(day => day.Date);
+            CalendarDays.Clear();
+            var totalPlays = 0;
+            long totalMilliseconds = 0;
+            foreach (var dayNumber in Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month)))
+            {
+                var date = new DateOnly(month.Year, month.Month, dayNumber);
+                if (lookup.TryGetValue(date, out var day))
+                {
+                    CalendarDays.Add(day);
+                    totalPlays += day.PlayCount;
+                    totalMilliseconds += day.ListenedMilliseconds;
+                }
+                else CalendarDays.Add(new CalendarDayStat(date, 0, 0, 0));
+            }
+            var activeDays = days.Count(day => day.PlayCount > 0);
+            CalendarSummary = $"{totalPlays:N0} plays · {FormatListeningTime(TimeSpan.FromMilliseconds(totalMilliseconds))} listened · {activeDays} active days";
+            CalendarStatus = totalPlays == 0
+                ? "No listening sessions in this month. Your calendar will fill in automatically as you listen."
+                : "Daily activity is based on saved listening sessions and local calendar dates.";
+        }
+        catch (Exception exception)
+        {
+            CalendarStatus = $"Could not load Music Calendar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task InspectTrackAsync(Track? track)
+    {
+        if (track is null) return;
+        SelectedInspectorTrack = track;
+        CurrentSection = "Audio Inspector";
+        await InspectAudioFileAsync(track);
+    }
+
+    [RelayCommand]
+    private async Task InspectSelectedAudioAsync()
+    {
+        if (SelectedInspectorTrack is not null)
+            await InspectAudioFileAsync(SelectedInspectorTrack);
+    }
+
+    private async Task InspectAudioFileAsync(Track track)
+    {
+        IsInspectingAudio = true;
+        AudioInspectorStatus = $"Reading {Path.GetFileName(track.FilePath)}…";
+        try
+        {
+            AudioInspection = await Task.Run(() => _audioFileInspector.Inspect(track.FilePath));
+            AudioInspectorStatus = "Read-only inspection completed. The source file and its tags were not modified.";
+        }
+        catch (Exception exception)
+        {
+            AudioInspection = null;
+            AudioInspectorStatus = $"Could not inspect this audio file: {exception.Message}";
+        }
+        finally
+        {
+            IsInspectingAudio = false;
+        }
     }
 
     [RelayCommand]

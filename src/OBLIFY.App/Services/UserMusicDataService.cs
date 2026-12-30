@@ -186,6 +186,61 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             Math.Max(0, totalListened), safePageIndex, pageSize);
     }
 
+
+    public async Task<IReadOnlyList<CalendarDayStat>> GetCalendarMonthAsync(int year, int month,
+        CancellationToken cancellationToken = default)
+    {
+        if (year is < 1 or > 9999) throw new ArgumentOutOfRangeException(nameof(year));
+        if (month is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(month));
+        var localStart = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var localEnd = localStart.AddMonths(1);
+        var startUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, TimeZoneInfo.Local), TimeSpan.Zero);
+        var endUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localEnd, TimeZoneInfo.Local), TimeSpan.Zero);
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """
+                SELECT date("PlayedAtUtc", 'localtime'),
+                       COUNT(*),
+                       SUM(CASE WHEN "ListenedMilliseconds" > 0 THEN "ListenedMilliseconds" ELSE 0 END),
+                       COUNT(DISTINCT CASE
+                           WHEN "TrackId" IS NOT NULL THEN 'id:' || CAST("TrackId" AS TEXT)
+                           ELSE 'snapshot:' || lower(trim("TrackTitle")) || char(31) ||
+                                lower(trim("TrackArtist")) || char(31) || lower(trim("TrackAlbum"))
+                       END)
+                FROM "ListeningHistory"
+                WHERE "PlayedAtUtc" >= @startUtc AND "PlayedAtUtc" < @endUtc
+                GROUP BY date("PlayedAtUtc", 'localtime')
+                ORDER BY 1;
+                """;
+            var startParameter = command.CreateParameter();
+            startParameter.ParameterName = "@startUtc";
+            startParameter.Value = startUtc;
+            command.Parameters.Add(startParameter);
+            var endParameter = command.CreateParameter();
+            endParameter.ParameterName = "@endUtc";
+            endParameter.Value = endUtc;
+            command.Parameters.Add(endParameter);
+
+            var days = new List<CalendarDayStat>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                days.Add(new CalendarDayStat(
+                    DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    checked((int)Math.Min(reader.GetInt64(1), int.MaxValue)),
+                    Math.Max(0, reader.GetInt64(2)),
+                    checked((int)Math.Min(reader.GetInt64(3), int.MaxValue))));
+            return days;
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
     public async Task<MusicStatisticsSnapshot> GetStatisticsAsync(int topLimit = 10,
         int activityDays = 30, CancellationToken cancellationToken = default)
     {
