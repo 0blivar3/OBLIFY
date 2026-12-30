@@ -6,7 +6,7 @@ OBLIFY is a local-first desktop music player focused on high-quality playback, p
 
 ## Current status
 
-The project is progressing through **Phase 3 — Music Library**.
+The project has implemented its core playback, library, listening analytics, Wrapped and library-maintenance workflows. It is now in **Release Hardening**.
 
 Implemented:
 - Avalonia desktop shell and modular solution.
@@ -19,7 +19,7 @@ Implemented:
 - SQLite library synchronization, duplicate path protection, search and track playback from the library screen.
 - Playback bar with previous/next, play/pause, stop and volume slider.
 - Native folder picker, scan progress and cancellation.
-- CI workflow for restore, Release build and tests.
+- Cross-platform CI workflow for restore, Release build and tests on Ubuntu, Windows and macOS.
 
 Implemented library and listening features include persistent playlists and favorites, listening history, statistics, Music Calendar, Wrapped exports, Audio Inspector and Audio Library Tools.
 
@@ -32,7 +32,7 @@ Audio Library Tools currently provides:
 
 A CSV template is available at [docs/tag-import-template.csv](docs/tag-import-template.csv). Supported columns are `FilePath`, `Title`, `Artist`, `Album`, `AlbumArtist`, `Genre`, `Year`, `TrackNumber`, `Composer`, `DiscNumber` and `BeatsPerMinute`. Import always previews the resolved files and requested changes before applying them.
 
-The interface intentionally does not pretend that unfinished features work.
+## Release packaging\n\nPushing a version tag matching `v*` triggers the Windows x64 self-contained publishing workflow and creates a GitHub Release with a ZIP artifact. The workflow runs the full Release build and test suite before publishing. Windows x64 is the first packaged target because the current application project explicitly includes the native VideoLAN.LibVLC.Windows runtime for Windows. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.\n\nExample release command:\n\n```bash\ngit tag v0.1.0\ngit push origin v0.1.0\n```\n\nThe generated Windows archive is currently a portable publish folder, not a signed MSI/MSIX installer. Code signing, installer UX, macOS native VLC runtime packaging and upgrade/migration validation remain release-hardening tasks.\n\nThe interface intentionally does not pretend that unfinished features work.
 
 ## Technology
 
