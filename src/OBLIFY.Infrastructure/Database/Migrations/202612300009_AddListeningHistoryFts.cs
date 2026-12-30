@@ -41,9 +41,9 @@ public sealed partial class AddListeningHistoryFts : Migration
             CREATE TRIGGER "TR_ListeningHistory_Fts_Update"
             AFTER UPDATE OF "TrackTitle", "TrackArtist", "TrackAlbum" ON "ListeningHistory"
             BEGIN
-                DELETE FROM "ListeningHistoryFts" WHERE rowid = old."Id";
-                INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
-                VALUES (new."Id", new."TrackTitle", new."TrackArtist", new."TrackAlbum");
+                DELETE FROM "ListeningHistoryFts" WHERE "HistoryId" = CAST(old."Id" AS TEXT);
+                INSERT INTO "ListeningHistoryFts"("HistoryId", "TrackTitle", "TrackArtist", "TrackAlbum")
+                VALUES (CAST(new."Id" AS TEXT), new."TrackTitle", new."TrackArtist", new."TrackAlbum");
             END;
             """);
     }
