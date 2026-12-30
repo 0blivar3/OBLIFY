@@ -120,7 +120,12 @@ public sealed class PlaylistServiceTests
             var differences = differ.GetDifferences(targetRuntimeModel.GetRelationalModel(), designTimeModel.GetRelationalModel());
             Assert.True(differences.Count == 0,
                 "Latest migration model differs from runtime model: " +
-                string.Join(", ", differences.Select(operation => operation.GetType().Name)));
+                string.Join("; ", differences.Select(operation => operation switch
+                {
+                    AlterColumnOperation column => $"AlterColumn {column.Table}.{column.Name} type={column.ColumnType} nullable={column.IsNullable} oldType={column.OldColumn.ColumnType} oldNullable={column.OldColumn.IsNullable}",
+                    CreateIndexOperation index => $"CreateIndex {index.Name} on {index.Table}({string.Join(",", index.Columns)}) unique={index.IsUnique}",
+                    _ => operation.GetType().Name
+                })));
             await db.Database.MigrateAsync();
         }
 
