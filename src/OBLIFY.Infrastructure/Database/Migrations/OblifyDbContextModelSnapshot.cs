@@ -14,6 +14,42 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
         modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
 
+        modelBuilder.Entity("OBLIFY.Core.Models.ListeningHistoryEntry", b =>
+        {
+            b.Property<Guid>("Id").HasColumnType("TEXT");
+            b.Property<bool>("Completed").HasColumnType("INTEGER");
+            b.Property<long>("ListenedMilliseconds").HasColumnType("INTEGER");
+            b.Property<DateTimeOffset>("PlayedAtUtc").HasColumnType("TEXT");
+            b.Property<Guid>("TrackId").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("PlayedAtUtc");
+            b.HasIndex("TrackId", "PlayedAtUtc");
+            b.HasIndex("TrackId");
+            b.ToTable("ListeningHistory");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.PersistedPlayerState", b =>
+        {
+            b.Property<int>("Id").HasColumnType("INTEGER");
+            b.Property<Guid?>("CurrentTrackId").HasColumnType("TEXT");
+            b.Property<double>("VolumePercent").HasColumnType("REAL");
+            b.Property<long>("PositionMilliseconds").HasColumnType("INTEGER");
+            b.Property<int>("RepeatMode").HasColumnType("INTEGER");
+            b.Property<bool>("ShuffleEnabled").HasColumnType("INTEGER");
+            b.Property<string>("QueueTrackIdsJson").IsRequired().HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.ToTable("PlayerStates");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.TrackFavorite", b =>
+        {
+            b.Property<Guid>("TrackId").HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("AddedAtUtc").HasColumnType("TEXT");
+            b.HasKey("TrackId");
+            b.ToTable("TrackFavorites");
+        });
+
         modelBuilder.Entity("OBLIFY.Core.Models.LibraryFolder", b =>
         {
             b.Property<Guid>("Id").HasColumnType("TEXT");
@@ -48,6 +84,20 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.HasIndex("PlaylistId", "Position").IsUnique();
             b.HasIndex("TrackId");
             b.ToTable("PlaylistTracks");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.ListeningHistoryEntry", b =>
+        {
+            b.HasOne("OBLIFY.Core.Models.Track", "Track")
+                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.Navigation("Track");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.TrackFavorite", b =>
+        {
+            b.HasOne("OBLIFY.Core.Models.Track", "Track")
+                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.Navigation("Track");
         });
 
         modelBuilder.Entity("OBLIFY.Core.Models.PlaylistTrack", b =>
