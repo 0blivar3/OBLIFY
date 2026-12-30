@@ -8,6 +8,7 @@ public sealed record ListeningHistoryEntry
     public string TrackArtist { get; init; } = string.Empty;
     public string TrackAlbum { get; init; } = string.Empty;
     public string? TrackGenre { get; init; }
+    public string? TrackFilePath { get; init; }
     public string DisplayTitle => Track?.Title ?? (string.IsNullOrWhiteSpace(TrackTitle) ? "Unavailable track" : TrackTitle);
     public string DisplayArtist => Track?.Artist ?? TrackArtist;
     public string DisplayAlbum => Track?.Album ?? TrackAlbum;
