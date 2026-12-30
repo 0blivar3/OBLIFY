@@ -113,7 +113,7 @@ public sealed class WrappedExportService
     private static void DrawCard(SKCanvas canvas, float x, float y, float width, float height)
     {
         using var paint = new SKPaint { Color = new SKColor(27, 28, 38, 238), IsAntialias = true };
-        canvas.DrawRoundRect(new SKRoundRect(new SKRect(x, y, x + width, y + height), 24), paint);
+        canvas.DrawRoundRect(new SKRect(x, y, x + width, y + height), 24, 24, paint);
     }
 
     private static void DrawText(SKCanvas canvas, string text, float x, float y, float size, SKColor color, bool bold = false)
