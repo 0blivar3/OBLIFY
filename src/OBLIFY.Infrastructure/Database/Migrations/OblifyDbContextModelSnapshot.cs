@@ -28,7 +28,6 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.HasKey("Id");
             b.HasIndex("PlayedAtUtc");
             b.HasIndex("TrackId", "PlayedAtUtc");
-            b.HasIndex("TrackId");
             b.ToTable("ListeningHistory");
         });
 
@@ -95,7 +94,6 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.Property<string>("TrackGenre").HasColumnType("TEXT");
             b.HasKey("PlaylistId", "TrackId");
             b.HasIndex("PlaylistId", "Position").IsUnique();
-            b.HasIndex("TrackId");
             b.ToTable("PlaylistTracks");
         });
 
