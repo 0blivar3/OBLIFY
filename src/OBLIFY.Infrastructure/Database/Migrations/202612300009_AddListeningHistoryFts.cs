@@ -14,27 +14,28 @@ public sealed partial class AddListeningHistoryFts : Migration
     {
         migrationBuilder.Sql("""
             CREATE VIRTUAL TABLE "ListeningHistoryFts" USING fts5(
+                "HistoryId" UNINDEXED,
                 "TrackTitle",
                 "TrackArtist",
                 "TrackAlbum",
                 tokenize = 'unicode61 remove_diacritics 2'
             );
 
-            INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
-            SELECT "Id", "TrackTitle", "TrackArtist", "TrackAlbum"
+            INSERT INTO "ListeningHistoryFts"("HistoryId", "TrackTitle", "TrackArtist", "TrackAlbum")
+            SELECT CAST("Id" AS TEXT), "TrackTitle", "TrackArtist", "TrackAlbum"
             FROM "ListeningHistory";
 
             CREATE TRIGGER "TR_ListeningHistory_Fts_Insert"
             AFTER INSERT ON "ListeningHistory"
             BEGIN
-                INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
-                VALUES (new."Id", new."TrackTitle", new."TrackArtist", new."TrackAlbum");
+                INSERT INTO "ListeningHistoryFts"("HistoryId", "TrackTitle", "TrackArtist", "TrackAlbum")
+                VALUES (CAST(new."Id" AS TEXT), new."TrackTitle", new."TrackArtist", new."TrackAlbum");
             END;
 
             CREATE TRIGGER "TR_ListeningHistory_Fts_Delete"
             AFTER DELETE ON "ListeningHistory"
             BEGIN
-                DELETE FROM "ListeningHistoryFts" WHERE rowid = old."Id";
+                DELETE FROM "ListeningHistoryFts" WHERE "HistoryId" = CAST(old."Id" AS TEXT);
             END;
 
             CREATE TRIGGER "TR_ListeningHistory_Fts_Update"
