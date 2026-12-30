@@ -74,6 +74,59 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshQueue();
     }
 
+    private async Task LoadUserMusicDataAsync()
+    {
+        try
+        {
+            var favorites = await _userMusicDataService.GetFavoritesAsync();
+            FavoriteTracks.Clear();
+            _favoriteTrackIds.Clear();
+            foreach (var track in favorites)
+            {
+                FavoriteTracks.Add(track);
+                _favoriteTrackIds.Add(track.Id);
+            }
+            var history = await _userMusicDataService.GetHistoryAsync(300);
+            ListeningHistory.Clear();
+            foreach (var entry in history) ListeningHistory.Add(entry);
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not load listening data: {exception.Message}";
+        }
+    }
+
+    public bool IsFavorite(Guid trackId) => _favoriteTrackIds.Contains(trackId);
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync(Track? track)
+    {
+        if (track is null) return;
+        try
+        {
+            var makeFavorite = !_favoriteTrackIds.Contains(track.Id);
+            await _userMusicDataService.SetFavoriteAsync(track.Id, makeFavorite);
+            if (makeFavorite)
+            {
+                _favoriteTrackIds.Add(track.Id);
+                FavoriteTracks.Insert(0, track);
+            }
+            else
+            {
+                _favoriteTrackIds.Remove(track.Id);
+                var existing = FavoriteTracks.FirstOrDefault(item => item.Id == track.Id);
+                if (existing is not null) FavoriteTracks.Remove(existing);
+            }
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not update favorite: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshListeningHistoryAsync() => await LoadUserMusicDataAsync();
+
     [RelayCommand]
     private void Navigate(string section)
     {
