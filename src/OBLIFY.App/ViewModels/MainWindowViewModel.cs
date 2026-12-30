@@ -291,6 +291,16 @@ public partial class MainWindowViewModel : ObservableObject
             _currentWrappedSnapshot = snapshot;
             var previousStart = IsMonthlyWrapped ? periodStart.AddMonths(-1) : periodStart.AddYears(-1);
             var previousEnd = periodStart;
+            if (WrappedPeriodOffset == 0)
+            {
+                // Compare month-to-date/year-to-date with the same elapsed span,
+                // rather than comparing a partial current period with a full previous one.
+                var elapsedDays = Math.Max(0, (DateTime.Today - periodStart.Date).Days);
+                var previousLastDay = (previousEnd - previousStart).Days - 1;
+                previousEnd = previousStart
+                    .AddDays(Math.Min(elapsedDays, previousLastDay))
+                    .Add(DateTime.Now.TimeOfDay);
+            }
             var previousStartOffset = TimeZoneInfo.Local.GetUtcOffset(previousStart);
             var previousEndOffset = TimeZoneInfo.Local.GetUtcOffset(previousEnd);
             var previousStartUtc = new DateTimeOffset(DateTime.SpecifyKind(previousStart, DateTimeKind.Unspecified), previousStartOffset).ToUniversalTime();
