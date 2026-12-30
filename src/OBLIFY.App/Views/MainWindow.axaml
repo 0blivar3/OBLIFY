@@ -321,7 +321,12 @@
                 <ItemsControl.ItemTemplate><DataTemplate>
                   <StackPanel Spacing="2" Margin="0,3">
                     <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding NewTitle}" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding CurrentTitle}" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewTitle}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding CurrentArtist}" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding CurrentAlbum}" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewAlbum}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
                   </StackPanel>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
