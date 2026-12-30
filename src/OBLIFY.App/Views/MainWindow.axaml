@@ -846,7 +846,7 @@
             <Button Content="▶|" Command="{Binding NextCommand}"/>
             <Button Content="{loc:Loc Key=stop, Fallback='Stop'}" Command="{Binding StopCommand}"/>
           </StackPanel>
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Width="420">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding PlaybackPositionLabel}" FontSize="10" Foreground="#A7A7A7" VerticalAlignment="Center"/>
             <Slider Grid.Column="1" Minimum="0" Maximum="{Binding PlaybackDurationSeconds}"
                     Value="{Binding PlaybackPositionSeconds, Mode=TwoWay}"
