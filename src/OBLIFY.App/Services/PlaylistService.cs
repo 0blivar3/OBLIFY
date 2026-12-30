@@ -107,12 +107,17 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
             .ToListAsync(cancellationToken);
         var removed = entries.FirstOrDefault(entry => entry.TrackId == trackId);
         if (removed is null) return;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.PlaylistTracks.Remove(removed);
         var remaining = entries.Where(entry => entry.TrackId != trackId).ToArray();
+        for (var index = 0; index < remaining.Length; index++)
+            remaining[index].Position = -index - 1;
+        await db.SaveChangesAsync(cancellationToken);
         for (var index = 0; index < remaining.Length; index++)
             remaining[index].Position = index;
         await TouchPlaylistAsync(db, playlistId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task MoveTrackAsync(Guid playlistId, Guid trackId, int newPosition, CancellationToken cancellationToken = default)
