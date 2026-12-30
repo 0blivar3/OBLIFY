@@ -153,7 +153,7 @@ public sealed class DatabaseBackupService(
                 throw new InvalidDataException($"SQLite integrity check failed: {result}");
         }
 
-        foreach (var table in new[] { "Tracks", "ListeningHistory", "__EFMigrationsHistory" })
+        foreach (var table in new[] { "Tracks", "ListeningHistory", "LibraryFolders" })
         {
             await using var command = connection.CreateCommand();
             command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name LIMIT 1;";
