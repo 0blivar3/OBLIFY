@@ -189,33 +189,16 @@ public sealed class LibraryService(
         foreach (var scanned in scannedTracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var sourcePath = Path.GetFullPath(scanned.FilePath);
 
-            // Metadata is the only durable identity available in older saved rows.
-            // Re-link only when this exact metadata tuple identifies one library file;
-            // ambiguous duplicates are deliberately left untouched.
-            var candidates = await db.Tracks.AsNoTracking()
-                .Where(track => track.Title == scanned.Title &&
-                    track.Artist == scanned.Artist &&
-                    track.Album == scanned.Album &&
-                    track.Genre == scanned.Genre)
-                .Select(track => track.Id)
-                .Take(2)
-                .ToListAsync(cancellationToken);
-            if (candidates.Count != 1 || candidates[0] != scanned.Id)
-                continue;
-
+            // The persisted source path survives Track deletion. Unlike tag metadata,
+            // it distinguishes different files that happen to share the same tags.
             var orphanFavorites = await db.TrackFavorites
-                .Where(favorite => favorite.TrackTitle == scanned.Title &&
-                    favorite.TrackArtist == scanned.Artist &&
-                    favorite.TrackAlbum == scanned.Album &&
-                    favorite.TrackGenre == scanned.Genre &&
+                .Where(favorite => favorite.TrackFilePath == sourcePath &&
                     !db.Tracks.Any(track => track.Id == favorite.TrackId))
                 .Select(favorite => favorite.TrackId)
-                .Take(2)
                 .ToListAsync(cancellationToken);
 
-            // A favorite is a set keyed by TrackId. Do not overwrite an already
-            // favorited current track or collapse multiple ambiguous orphan rows.
             if (orphanFavorites.Count == 1 &&
                 !await db.TrackFavorites.AnyAsync(favorite => favorite.TrackId == scanned.Id, cancellationToken))
             {
@@ -223,14 +206,12 @@ public sealed class LibraryService(
                 relinked += await db.TrackFavorites
                     .Where(favorite => favorite.TrackId == oldId)
                     .ExecuteUpdateAsync(update => update
-                        .SetProperty(favorite => favorite.TrackId, scanned.Id), cancellationToken);
+                        .SetProperty(favorite => favorite.TrackId, scanned.Id)
+                        .SetProperty(favorite => favorite.TrackFilePath, sourcePath), cancellationToken);
             }
 
             var orphanPlaylistEntries = await db.PlaylistTracks
-                .Where(entry => entry.TrackTitle == scanned.Title &&
-                    entry.TrackArtist == scanned.Artist &&
-                    entry.TrackAlbum == scanned.Album &&
-                    entry.TrackGenre == scanned.Genre &&
+                .Where(entry => entry.TrackFilePath == sourcePath &&
                     !db.Tracks.Any(track => track.Id == entry.TrackId))
                 .Select(entry => new { entry.PlaylistId, entry.TrackId })
                 .ToListAsync(cancellationToken);
@@ -244,8 +225,16 @@ public sealed class LibraryService(
                 relinked += await db.PlaylistTracks
                     .Where(entry => entry.PlaylistId == orphan.PlaylistId && entry.TrackId == orphan.TrackId)
                     .ExecuteUpdateAsync(update => update
-                        .SetProperty(entry => entry.TrackId, scanned.Id), cancellationToken);
+                        .SetProperty(entry => entry.TrackId, scanned.Id)
+                        .SetProperty(entry => entry.TrackFilePath, sourcePath), cancellationToken);
             }
+
+            // History keeps its metadata snapshot, but reconnecting TrackId restores
+            // the relationship for statistics and future library operations.
+            relinked += await db.ListeningHistory
+                .Where(entry => entry.TrackId == null && entry.TrackFilePath == sourcePath)
+                .ExecuteUpdateAsync(update => update.SetProperty(entry => entry.TrackId, (Guid?)scanned.Id),
+                    cancellationToken);
         }
 
         return relinked;
