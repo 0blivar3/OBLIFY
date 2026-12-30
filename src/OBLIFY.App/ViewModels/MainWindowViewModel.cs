@@ -27,6 +27,9 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<Track> FavoriteTracks { get; } = [];
     public ObservableCollection<ListeningHistoryEntry> ListeningHistory { get; } = [];
     public ObservableCollection<ListeningHistoryEntry> FilteredListeningHistory { get; } = [];
+    public ObservableCollection<DailyListeningStat> DailyActivity { get; } = [];
+    public ObservableCollection<TrackListeningStat> TopTracks { get; } = [];
+    public ObservableCollection<ArtistListeningStat> TopArtists { get; } = [];
     private readonly HashSet<Guid> _favoriteTrackIds = [];
     private const int PageSize = 100;
     private int _totalTrackCount;
@@ -44,6 +47,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _currentSection = "Your Library";
     [ObservableProperty] private bool _isLibrarySection = true;
     [ObservableProperty] private bool _isHistorySection;
+    [ObservableProperty] private bool _isStatisticsSection;
+    [ObservableProperty] private string _statisticsSummary = "Listening statistics will appear after you play music.";
+    [ObservableProperty] private string _statisticsStatus = string.Empty;
+    [ObservableProperty] private string _statisticsRangeLabel = "Last 30 days";
     [ObservableProperty] private string _historyFromDate = string.Empty;
     [ObservableProperty] private string _historyToDate = string.Empty;
     [ObservableProperty] private string _historySearchText = string.Empty;
@@ -136,6 +143,54 @@ public partial class MainWindowViewModel : ObservableObject
             LibraryStatus = $"Could not load listening data: {exception.Message}";
         }
     }
+
+    partial void OnCurrentSectionChanged(string value)
+    {
+        IsLibrarySection = value is "Your Library" or "Home" or "Search" or "Playlists" or "Liked Songs";
+        IsHistorySection = value == "Listening History";
+        IsStatisticsSection = value == "Statistics";
+        if (IsHistorySection) ApplyHistoryFilters();
+        if (IsStatisticsSection) _ = LoadStatisticsAsync();
+    }
+
+    partial void OnHistoryFromDateChanged(string value) => ApplyHistoryFilters();
+    partial void OnHistoryToDateChanged(string value) => ApplyHistoryFilters();
+    partial void OnHistorySearchTextChanged(string value) => ApplyHistoryFilters();
+
+    private async Task LoadStatisticsAsync()
+    {
+        try
+        {
+            var snapshot = await _userMusicDataService.GetStatisticsAsync(topLimit: 10, activityDays: 30);
+            TopTracks.Clear();
+            foreach (var item in snapshot.TopTracks) TopTracks.Add(item);
+            TopArtists.Clear();
+            foreach (var item in snapshot.TopArtists) TopArtists.Add(item);
+
+            var activity = snapshot.DailyActivity.ToDictionary(x => x.Date);
+            DailyActivity.Clear();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            for (var offset = 29; offset >= 0; offset--)
+            {
+                var date = today.AddDays(-offset);
+                DailyActivity.Add(activity.TryGetValue(date, out var day)
+                    ? day : new DailyListeningStat(date, 0, 0));
+            }
+
+            StatisticsSummary = $"{snapshot.TotalPlays:N0} plays  ·  {snapshot.UniqueTracks:N0} unique tracks  ·  {FormatListeningTime(TimeSpan.FromMilliseconds(snapshot.TotalListenedMilliseconds))} listened";
+            StatisticsRangeLabel = $"Last 30 days · {snapshot.DailyActivity.Sum(x => x.PlayCount):N0} plays";
+            StatisticsStatus = snapshot.TotalPlays == 0
+                ? "Play some music and your personal statistics will build automatically."
+                : "Statistics are calculated from listening sessions saved on this device.";
+        }
+        catch (Exception exception)
+        {
+            StatisticsStatus = $"Could not load statistics: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshStatisticsAsync() => await LoadStatisticsAsync();
 
     private void ApplyHistoryFilters()
     {
