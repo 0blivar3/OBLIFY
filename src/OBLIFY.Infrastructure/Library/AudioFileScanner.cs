@@ -61,6 +61,31 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
         }, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Track>> ScanFilesAsync(
+        IEnumerable<string> filePaths,
+        string artworkCacheDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        Directory.CreateDirectory(artworkCacheDirectory);
+        var paths = filePaths.Select(Path.GetFullPath)
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .ToArray();
+
+        return await Task.Run(() =>
+        {
+            var tracks = new List<Track>(paths.Length);
+            foreach (var path in paths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!File.Exists(path))
+                    throw new FileNotFoundException("Audio file disappeared before metadata refresh.", path);
+                tracks.Add(ReadTrack(path, artworkCacheDirectory));
+            }
+            return (IReadOnlyList<Track>)tracks;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     private static (List<string> Paths, bool IsComplete) EnumerateAudioFiles(string rootPath, CancellationToken cancellationToken)
     {
         var files = new List<string>();
