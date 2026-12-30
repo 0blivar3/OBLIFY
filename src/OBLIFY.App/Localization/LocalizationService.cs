@@ -139,11 +139,6 @@ public sealed class LocalizationService : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Language)));
     }
 
-    public string Translate(string key) =>
-        _language == "ru" && Russian.TryGetValue(key, out var translation) ? translation : English.TryGetValue(key, out var english) ? english : key;
-
-    private static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
-    {
-        ["language"] = "LANGUAGE", ["language_description"] = "Choose the OBLIFY interface language."
-    };
+    public string Translate(string key, string fallback) =>
+        _language == "ru" && Russian.TryGetValue(key, out var translation) ? translation : fallback;
 }
