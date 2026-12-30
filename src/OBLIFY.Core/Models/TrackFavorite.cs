@@ -9,6 +9,7 @@ public sealed record TrackFavorite
     public string TrackArtist { get; init; } = string.Empty;
     public string TrackAlbum { get; init; } = string.Empty;
     public string? TrackGenre { get; init; }
+    public string? TrackFilePath { get; init; }
     public Track? Track { get; init; }
     public Track DisplayTrack => Track ?? new Track
     {
