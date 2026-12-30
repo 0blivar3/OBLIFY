@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly DatabaseBackupService _databaseBackupService;
     private readonly OBLIFY.Infrastructure.Library.AudioFileInspector _audioFileInspector;
     private readonly AudioLibraryAuditService _audioLibraryAuditService;
+    private readonly AudioTagEditor _audioTagEditor;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
@@ -104,6 +105,14 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isSearchingInspectorTracks;
     public ObservableCollection<Track> InspectorTracks { get; } = [];
     public ObservableCollection<LibraryAuditIssue> LibraryAuditIssues { get; } = [];
+    public ObservableCollection<AudioTagEditPreview> TagEditPreviews { get; } = [];
+    [ObservableProperty] private string _batchTagTitle = string.Empty;
+    [ObservableProperty] private string _batchTagArtist = string.Empty;
+    [ObservableProperty] private string _batchTagAlbum = string.Empty;
+    [ObservableProperty] private string _tagEditPreviewStatus = "Search for tracks, enter only the tags to change, then preview.";
+    [ObservableProperty] private bool _isPreviewingTagEdits;
+    [ObservableProperty] private bool _isApplyingTagEdits;
+    [ObservableProperty] private bool _isBatchTagEditConfirmed;
     [ObservableProperty] private bool _isLibraryToolsSection;
     [ObservableProperty] private bool _isAuditingLibrary;
     [ObservableProperty] private string _libraryAuditStatus = "Run an on-demand audit to find duplicates, missing files and incomplete tags.";
@@ -133,7 +142,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -143,6 +152,7 @@ public partial class MainWindowViewModel : ObservableObject
         _databaseBackupService = databaseBackupService;
         _audioFileInspector = audioFileInspector;
         _audioLibraryAuditService = audioLibraryAuditService;
+        _audioTagEditor = audioTagEditor;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -399,6 +409,82 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (searchVersion == Volatile.Read(ref _inspectorSearchVersion))
                 IsSearchingInspectorTracks = false;
+        }
+    }
+
+    private AudioTagChanges BuildBatchTagChanges() => new(
+        Title: string.IsNullOrWhiteSpace(BatchTagTitle) ? null : BatchTagTitle.Trim(),
+        Artist: string.IsNullOrWhiteSpace(BatchTagArtist) ? null : BatchTagArtist.Trim(),
+        Album: string.IsNullOrWhiteSpace(BatchTagAlbum) ? null : BatchTagAlbum.Trim());
+
+    [RelayCommand]
+    private async Task PreviewBatchTagEditsAsync()
+    {
+        if (InspectorTracks.Count == 0)
+        {
+            TagEditPreviewStatus = "Search for tracks before preparing a batch edit.";
+            return;
+        }
+
+        var changes = BuildBatchTagChanges();
+        if (changes.Title is null && changes.Artist is null && changes.Album is null)
+        {
+            TagEditPreviewStatus = "Enter at least one new tag value. Blank fields are left unchanged.";
+            return;
+        }
+
+        IsPreviewingTagEdits = true;
+        IsBatchTagEditConfirmed = false;
+        TagEditPreviews.Clear();
+        try
+        {
+            var previews = await Task.Run(() => _audioTagEditor.PreviewBatch(
+                InspectorTracks.Select(track => track.FilePath).ToArray(), changes));
+            foreach (var preview in previews) TagEditPreviews.Add(preview);
+            TagEditPreviewStatus = $"Preview ready for {previews.Count:N0} visible search results. No files have been changed.";
+        }
+        catch (Exception exception)
+        {
+            TagEditPreviewStatus = $"Could not preview tag changes: {exception.Message}";
+        }
+        finally
+        {
+            IsPreviewingTagEdits = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplyBatchTagEditsAsync()
+    {
+        if (!IsBatchTagEditConfirmed || TagEditPreviews.Count == 0 ||
+            TagEditPreviews.Count != InspectorTracks.Count)
+        {
+            TagEditPreviewStatus = "Create a fresh preview and confirm the batch before applying it.";
+            return;
+        }
+
+        IsApplyingTagEdits = true;
+        try
+        {
+            var currentPaths = InspectorTracks.Select(track => Path.GetFullPath(track.FilePath))
+                .ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            if (TagEditPreviews.Any(preview => !currentPaths.Contains(Path.GetFullPath(preview.FilePath))))
+                throw new InvalidOperationException("The search results changed after the preview. Preview the batch again.");
+
+            var backups = await _audioTagEditor.ApplyBatchAsync(
+                TagEditPreviews.Select(preview => preview.FilePath).ToArray(), BuildBatchTagChanges());
+            IsBatchTagEditConfirmed = false;
+            TagEditPreviewStatus = $"Updated {backups.Count:N0} files. Original files were backed up before editing.";
+            if (SelectedInspectorTrack is not null)
+                await InspectAudioFileAsync(SelectedInspectorTrack);
+        }
+        catch (Exception exception)
+        {
+            TagEditPreviewStatus = $"Batch edit failed: {exception.Message}";
+        }
+        finally
+        {
+            IsApplyingTagEdits = false;
         }
     }
 
