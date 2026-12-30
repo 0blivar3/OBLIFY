@@ -189,8 +189,8 @@ public sealed class AudioTagEditor
             // Restore the original bytes if TagLib fails after beginning a write.
             await using var backup = new FileStream(backupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            await backup.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await backup.CopyToAsync(destination, CancellationToken.None).ConfigureAwait(false);
+            await destination.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }
