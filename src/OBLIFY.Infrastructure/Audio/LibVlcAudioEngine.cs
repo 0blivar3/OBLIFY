@@ -12,12 +12,18 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     private readonly LibVLC _libVlc;
     private readonly MediaPlayer _mediaPlayer;
     private Media? _currentMedia;
+    private Track? _currentTrack;
+    private string? _selectedAudioOutputDeviceId;
+    private readonly SemaphoreSlim _recoveryGate = new(1, 1);
+    private bool _isPaused;
     private bool _disposed;
 
     public event Action<TimeSpan>? PositionChanged;
     public event Action<TimeSpan>? DurationChanged;
     public event Action<string>? PlaybackError;
     public event EventHandler? EndReached;
+    public event Action<string>? AudioOutputRecovered;
+    public string? SelectedAudioOutputDeviceId => _selectedAudioOutputDeviceId;
 
     public bool IsPlaying => _mediaPlayer.IsPlaying;
     public TimeSpan Position => TimeSpan.FromMilliseconds(Math.Max(0, _mediaPlayer.Time));
@@ -57,6 +63,8 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
 
             var previousMedia = _currentMedia;
             _currentMedia = media;
+            _currentTrack = track;
+            _isPaused = false;
             media = null;
             previousMedia?.Dispose();
         }
@@ -75,6 +83,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         _mediaPlayer.SetPause(true);
+        _isPaused = true;
         return Task.CompletedTask;
     }
 
@@ -83,6 +92,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         _mediaPlayer.SetPause(false);
+        _isPaused = false;
         return Task.CompletedTask;
     }
 
@@ -93,6 +103,8 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         _mediaPlayer.Stop();
         _currentMedia?.Dispose();
         _currentMedia = null;
+        _currentTrack = null;
+        _isPaused = false;
         return Task.CompletedTask;
     }
 
@@ -122,6 +134,113 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         return Task.CompletedTask;
     }
 
+
+    public IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices()
+    {
+        ThrowIfDisposed();
+        try
+        {
+            return _mediaPlayer.AudioOutputDeviceEnum
+                .Where(device => !string.IsNullOrWhiteSpace(device.DeviceIdentifier))
+                .Select(device => new AudioOutputDeviceInfo(
+                    device.DeviceIdentifier,
+                    string.IsNullOrWhiteSpace(device.Description) ? device.DeviceIdentifier : device.Description))
+                .GroupBy(device => device.Id, StringComparer.Ordinal)
+                .Select(group => group.First())
+                .OrderBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+        }
+        catch
+        {
+            // Some LibVLC audio backends do not support device enumeration.
+            return [];
+        }
+    }
+
+    public Task<bool> SetAudioOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(deviceId))
+        {
+            _mediaPlayer.SetOutputDevice(null!);
+            _selectedAudioOutputDeviceId = null;
+            return Task.FromResult(true);
+        }
+
+        var device = GetAudioOutputDevices().FirstOrDefault(item =>
+            string.Equals(item.Id, deviceId, StringComparison.Ordinal));
+        if (device is null)
+            return Task.FromResult(false);
+
+        _mediaPlayer.SetOutputDevice(device.Id);
+        _selectedAudioOutputDeviceId = device.Id;
+        return Task.FromResult(true);
+    }
+
+    private async Task HandleEncounteredErrorAsync()
+    {
+        try
+        {
+            await _recoveryGate.WaitAsync();
+            try
+            {
+                var track = _currentTrack;
+                var selectedDevice = _selectedAudioOutputDeviceId;
+                if (track is null || selectedDevice is null)
+                {
+                    PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
+                    return;
+                }
+
+                var availableDevices = GetAudioOutputDevices();
+                if (availableDevices.Any(device => string.Equals(
+                        device.Id, selectedDevice, StringComparison.Ordinal)))
+                {
+                    PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
+                    return;
+                }
+
+                var position = Position;
+                var wasPaused = _isPaused;
+                try
+                {
+                    _mediaPlayer.Stop();
+                    _currentMedia?.Dispose();
+                    _currentMedia = null;
+                    _mediaPlayer.SetOutputDevice(null!);
+                    _selectedAudioOutputDeviceId = null;
+
+                    using var media = new Media(_libVlc, track.FilePath, FromType.FromPath);
+                    if (!_mediaPlayer.Play(media))
+                        throw new InvalidOperationException("LibVLC could not restart playback using the system default output.");
+
+                    _currentMedia = media;
+                    _currentTrack = track;
+                    _mediaPlayer.Time = (long)Math.Max(0, position.TotalMilliseconds);
+                    if (wasPaused)
+                        _mediaPlayer.SetPause(true);
+
+                    AudioOutputRecovered?.Invoke(
+                        "The selected audio device became unavailable. Playback was restored using the system default output.");
+                }
+                catch (Exception recoveryException)
+                {
+                    PlaybackError?.Invoke($"Audio output recovery failed: {recoveryException.Message}");
+                }
+            }
+            finally
+            {
+                _recoveryGate.Release();
+            }
+        }
+        catch (Exception exception)
+        {
+            PlaybackError?.Invoke($"Audio output recovery failed: {exception.Message}");
+        }
+    }
+
     private void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs args) =>
         PositionChanged?.Invoke(TimeSpan.FromMilliseconds(Math.Max(0, args.Time)));
 
@@ -131,7 +250,7 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
     private void OnEndReached(object? sender, EventArgs args) => EndReached?.Invoke(this, EventArgs.Empty);
 
     private void OnEncounteredError(object? sender, EventArgs args) =>
-        PlaybackError?.Invoke("LibVLC encountered an error while decoding or playing the audio file.");
+        _ = HandleEncounteredErrorAsync();
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -151,6 +270,8 @@ public sealed class LibVlcAudioEngine : IAudioEngine, IDisposable
         _mediaPlayer.Dispose();
         _currentMedia?.Dispose();
         _currentMedia = null;
+        _currentTrack = null;
+        _recoveryGate.Dispose();
         _libVlc.Dispose();
         return ValueTask.CompletedTask;
     }
