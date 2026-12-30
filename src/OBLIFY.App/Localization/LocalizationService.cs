@@ -9,7 +9,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
 {
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "OBLIFY", "settings.json");
+        "OBLIFY", "language.json");
 
     public static LocalizationService Instance { get; } = new();
     private string _language = "en";
