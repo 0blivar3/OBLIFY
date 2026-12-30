@@ -13,6 +13,58 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
     {
         modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+
+        modelBuilder.Entity("OBLIFY.Core.Models.LibraryFolder", b =>
+        {
+            b.Property<Guid>("Id").HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("DateAddedUtc").HasColumnType("TEXT");
+            b.Property<string>("DisplayName").IsRequired().HasMaxLength(512).HasColumnType("TEXT");
+            b.Property<DateTimeOffset?>("LastScannedUtc").HasColumnType("TEXT");
+            b.Property<string>("Path").IsRequired().HasMaxLength(2048).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("Path").IsUnique();
+            b.ToTable("LibraryFolders");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.Playlist", b =>
+        {
+            b.Property<Guid>("Id").HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("DateCreatedUtc").HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("DateModifiedUtc").HasColumnType("TEXT");
+            b.Property<string>("Description").HasMaxLength(2048).HasColumnType("TEXT");
+            b.Property<string>("Name").IsRequired().HasMaxLength(128).HasColumnType("TEXT");
+            b.HasKey("Id");
+            b.HasIndex("Name");
+            b.ToTable("Playlists");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.PlaylistTrack", b =>
+        {
+            b.Property<Guid>("PlaylistId").HasColumnType("TEXT");
+            b.Property<Guid>("TrackId").HasColumnType("TEXT");
+            b.Property<DateTimeOffset>("DateAddedUtc").HasColumnType("TEXT");
+            b.Property<int>("Position").HasColumnType("INTEGER");
+            b.HasKey("PlaylistId", "TrackId");
+            b.HasIndex("PlaylistId", "Position").IsUnique();
+            b.HasIndex("TrackId");
+            b.ToTable("PlaylistTracks");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.PlaylistTrack", b =>
+        {
+            b.HasOne("OBLIFY.Core.Models.Playlist", "Playlist")
+                .WithMany("Entries").HasForeignKey("PlaylistId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.HasOne("OBLIFY.Core.Models.Track", "Track")
+                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            b.Navigation("Playlist");
+            b.Navigation("Track");
+        });
+
+        modelBuilder.Entity("OBLIFY.Core.Models.Playlist", b =>
+        {
+            b.Navigation("Entries");
+        });
+
         modelBuilder.Entity("OBLIFY.Core.Models.Track", b =>
         {
             b.Property<Guid>("Id").HasColumnType("TEXT");
