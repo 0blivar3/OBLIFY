@@ -101,8 +101,10 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Border Background="#292929" CornerRadius="5" Padding="7,4">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="{Binding Title}" MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding Title}" MaxWidth="130" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Button Content="↑" Padding="3,0" Command="{Binding $parent[Window].DataContext.MovePlaylistTrackUpCommand}" CommandParameter="{Binding}"/>
+                    <Button Content="↓" Padding="3,0" Command="{Binding $parent[Window].DataContext.MovePlaylistTrackDownCommand}" CommandParameter="{Binding}"/>
                     <Button Content="×" Padding="3,0" Command="{Binding $parent[Window].DataContext.RemovePlaylistTrackCommand}" CommandParameter="{Binding}"/>
                   </StackPanel>
                 </Border>
