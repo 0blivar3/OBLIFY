@@ -97,6 +97,43 @@ public sealed class PlaylistServiceTests
         Assert.Empty((await service.GetPlaylistAsync(playlist.Id))!.Entries);
     }
 
+    [Fact]
+    public async Task MigrationsPreserveFavoritesAndPlaylistEntriesAfterTrackDeletion()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<OblifyDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using (var db = new OblifyDbContext(options))
+            await db.Database.MigrateAsync();
+
+        var track = CreateTrack("Migrated track");
+        await using (var db = new OblifyDbContext(options))
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var factory = new TestDbContextFactory(options);
+        var favorites = new UserMusicDataService(factory);
+        var playlists = new PlaylistService(factory);
+        await favorites.SetFavoriteAsync(track.Id, true);
+        var playlist = await playlists.CreatePlaylistAsync("Migrated playlist");
+        await playlists.AddTracksAsync(playlist.Id, [track.Id]);
+
+        await using (var db = new OblifyDbContext(options))
+        {
+            db.Tracks.Remove(await db.Tracks.SingleAsync(item => item.Id == track.Id));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(track.Title, Assert.Single(await favorites.GetFavoritesAsync()).Title);
+        var savedEntry = Assert.Single((await playlists.GetPlaylistAsync(playlist.Id))!.Entries);
+        Assert.Equal(track.Title, savedEntry.DisplayTrack.Title);
+        Assert.Null(savedEntry.Track);
+    }
+
     private static Track CreateTrack(string title) => new()
     {
         FilePath = $"/music/{title}.flac",
