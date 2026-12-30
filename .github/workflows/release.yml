@@ -44,7 +44,7 @@ jobs:
         run: |
           dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true "-p:Version=$env:OBLIFY_VERSION" -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "artifacts/OBLIFY-win-x64/OBLIFY.App.exe")) { throw "Published application executable is missing." }
+          if (-not (Test-Path "artifacts/OBLIFY-win-x64/OBLIFY.exe")) { throw "Published application executable is missing." }
       - name: Package portable build
         shell: pwsh
         run: |
