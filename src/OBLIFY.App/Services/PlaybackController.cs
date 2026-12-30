@@ -321,7 +321,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 
         try
         {
-            await _userMusicData.RecordPlayAsync(track.Id, _sessionStartedAtUtc, listened, completed, cancellationToken);
+            await _userMusicData.RecordPlayAsync(track, _sessionStartedAtUtc, listened, completed, cancellationToken);
             ListeningHistoryChanged?.Invoke();
         }
         catch (Exception exception) { _logger.LogWarning(exception, "Could not record listening history for {TrackId}.", track.Id); }
