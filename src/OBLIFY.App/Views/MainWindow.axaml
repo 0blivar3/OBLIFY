@@ -4,7 +4,7 @@
         x:Class="OBLIFY.App.Views.MainWindow"
         x:Name="RootWindow"
         Width="1440" Height="900" MinWidth="960" MinHeight="640"
-        Title="{loc:Loc Key=window_title, Fallback='OBLIFY — Your Music. Your World.'}"
+        Title="{loc:Loc Key=window_title, Fallback='OBLIFY'}"
         Background="{DynamicResource AppBackground}">
   <Grid RowDefinitions="*,112" ColumnDefinitions="236,*,304">
     <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource SidebarBackground}" Padding="18">
