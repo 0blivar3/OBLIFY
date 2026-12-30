@@ -273,12 +273,14 @@
     </Grid>
 
     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*" Margin="28" IsVisible="{Binding IsWrappedSection}">
-      <Grid ColumnDefinitions="*,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <StackPanel Spacing="4">
           <TextBlock Text="OBLIFY Wrapped" FontSize="30" FontWeight="Bold"/>
           <TextBlock Text="A personal recap of the music you actually listened to." Foreground="#A7A7A7"/>
         </StackPanel>
-        <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshWrappedCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="Export PNG" Command="{Binding ExportWrappedPngCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="2" Content="Export PDF" Command="{Binding ExportWrappedPdfCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="3" Content="↻ Refresh" Command="{Binding RefreshWrappedCommand}" VerticalAlignment="Center"/>
       </Grid>
 
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
