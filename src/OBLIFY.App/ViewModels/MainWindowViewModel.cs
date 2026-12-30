@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly OBLIFY.Infrastructure.Library.AudioFileInspector _audioFileInspector;
     private readonly AudioLibraryAuditService _audioLibraryAuditService;
     private readonly AudioTagEditor _audioTagEditor;
+    private AudioTagChanges? _pendingBatchTagChanges;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
@@ -435,6 +436,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         IsPreviewingTagEdits = true;
         IsBatchTagEditConfirmed = false;
+        _pendingBatchTagChanges = changes;
         TagEditPreviews.Clear();
         try
         {
@@ -457,7 +459,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task ApplyBatchTagEditsAsync()
     {
         if (!IsBatchTagEditConfirmed || TagEditPreviews.Count == 0 ||
-            TagEditPreviews.Count != InspectorTracks.Count)
+            TagEditPreviews.Count != InspectorTracks.Count || BuildBatchTagChanges() != _pendingBatchTagChanges)
         {
             TagEditPreviewStatus = "Create a fresh preview and confirm the batch before applying it.";
             return;
@@ -472,8 +474,9 @@ public partial class MainWindowViewModel : ObservableObject
                 throw new InvalidOperationException("The search results changed after the preview. Preview the batch again.");
 
             var backups = await _audioTagEditor.ApplyBatchAsync(
-                TagEditPreviews.Select(preview => preview.FilePath).ToArray(), BuildBatchTagChanges());
+                TagEditPreviews.Select(preview => preview.FilePath).ToArray(), _pendingBatchTagChanges!);
             IsBatchTagEditConfirmed = false;
+            _pendingBatchTagChanges = null;
             TagEditPreviewStatus = $"Updated {backups.Count:N0} files. Original files were backed up before editing.";
             if (SelectedInspectorTrack is not null)
                 await InspectAudioFileAsync(SelectedInspectorTrack);
