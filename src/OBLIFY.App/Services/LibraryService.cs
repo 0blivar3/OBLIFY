@@ -129,6 +129,7 @@ public sealed class LibraryService(
         var added = 0;
         var updated = 0;
         var moved = 0;
+        var movedPaths = new List<(Guid TrackId, string OldPath, string NewPath)>();
         var discoveredPaths = new HashSet<string>(scanResult.DiscoveredPaths, PathComparer);
         var movedMatches = scanResult.IsComplete
             ? FindUnambiguousMovedTracks(existing, scannedTracks, existingByPath, discoveredPaths, normalizedPath)
@@ -145,7 +146,9 @@ public sealed class LibraryService(
             }
             else if (movedMatches.TryGetValue(scanned.FilePath, out current))
             {
-                existingByPath.Remove(current.FilePath);
+                var oldPath = current.FilePath;
+                movedPaths.Add((current.Id, oldPath, scanned.FilePath));
+                existingByPath.Remove(oldPath);
                 db.Entry(current).CurrentValues.SetValues(
                     scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
                 existingByPath[scanned.FilePath] = current;
@@ -186,6 +189,16 @@ public sealed class LibraryService(
         // Keep the scan timestamp for incremental-sync and stale-file detection.
         db.Entry(folder).Property(item => item.LastScannedUtc).CurrentValue = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var movedPath in movedPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await db.TrackFavorites.Where(item => item.TrackId == movedPath.TrackId)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.TrackFilePath, movedPath.NewPath), cancellationToken);
+            await db.PlaylistTracks.Where(item => item.TrackId == movedPath.TrackId)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.TrackFilePath, movedPath.NewPath), cancellationToken);
+            await db.ListeningHistory.Where(item => item.TrackId == movedPath.TrackId)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.TrackFilePath, movedPath.NewPath), cancellationToken);
+        }
         var relinked = await RelinkUnambiguousReferencesAsync(db, scannedTracks, cancellationToken);
         logger.LogInformation(
             "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Moved} moved files matched, {Relinked} saved references restored, {Failed} skipped.",
