@@ -11,5 +11,6 @@ public sealed record PersistedPlayerState
     public double VolumePercent { get; init; } = 100;
     public bool ShuffleEnabled { get; init; }
     public int RepeatMode { get; init; }
+    public string? AudioOutputDeviceId { get; init; }
     public DateTimeOffset UpdatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }
