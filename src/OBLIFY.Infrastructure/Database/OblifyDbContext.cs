@@ -47,7 +47,7 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         history.HasKey(x => x.Id);
         history.HasIndex(x => x.PlayedAtUtc);
         history.HasIndex(x => new { x.TrackId, x.PlayedAtUtc });
-        history.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+        history.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.SetNull);
 
         var favorite = modelBuilder.Entity<TrackFavorite>();
         favorite.HasKey(x => x.TrackId);
