@@ -10,7 +10,10 @@ public sealed record AudioTagChanges(
     string? AlbumArtist = null,
     string? Genre = null,
     uint? Year = null,
-    uint? TrackNumber = null);
+    uint? TrackNumber = null,
+    string? Composer = null,
+    uint? DiscNumber = null,
+    uint? BeatsPerMinute = null);
 
 public sealed record AudioTagEditPreview(
     string FilePath,
@@ -19,7 +22,21 @@ public sealed record AudioTagEditPreview(
     string? CurrentArtist,
     string? NewArtist,
     string? CurrentAlbum,
-    string? NewAlbum);
+    string? NewAlbum,
+    string? CurrentAlbumArtist,
+    string? NewAlbumArtist,
+    string? CurrentGenre,
+    string? NewGenre,
+    string? CurrentComposer,
+    string? NewComposer,
+    uint CurrentYear,
+    uint? NewYear,
+    uint CurrentTrackNumber,
+    uint? NewTrackNumber,
+    uint CurrentDiscNumber,
+    uint? NewDiscNumber,
+    uint CurrentBpm,
+    uint? NewBpm);
 
 /// <summary>
 /// Previews and explicitly applies tag edits. A byte-for-byte backup is created
@@ -52,7 +69,21 @@ public sealed class AudioTagEditor
             tag.FirstPerformer,
             Normalize(changes.Artist),
             tag.Album,
-            Normalize(changes.Album));
+            Normalize(changes.Album),
+            tag.FirstAlbumArtist,
+            Normalize(changes.AlbumArtist),
+            tag.FirstGenre,
+            Normalize(changes.Genre),
+            tag.FirstComposer,
+            Normalize(changes.Composer),
+            tag.Year,
+            changes.Year,
+            tag.Track,
+            changes.TrackNumber,
+            tag.Disc,
+            changes.DiscNumber,
+            tag.BeatsPerMinute,
+            changes.BeatsPerMinute);
     }
 
     public IReadOnlyList<AudioTagEditPreview> PreviewBatch(
@@ -147,6 +178,9 @@ public sealed class AudioTagEditor
             if (changes.Genre is not null) tag.Genres = [changes.Genre.Trim()];
             if (changes.Year.HasValue) tag.Year = changes.Year.Value;
             if (changes.TrackNumber.HasValue) tag.Track = changes.TrackNumber.Value;
+            if (changes.Composer is not null) tag.Composers = [changes.Composer.Trim()];
+            if (changes.DiscNumber.HasValue) tag.Disc = changes.DiscNumber.Value;
+            if (changes.BeatsPerMinute.HasValue) tag.BeatsPerMinute = changes.BeatsPerMinute.Value;
             file.Save();
             return backupPath;
         }
