@@ -34,6 +34,7 @@ internal static class Program
                     options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "oblify.db")}"));
                 services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromMinutes(5) });
                 services.AddSingleton<UpdateService>();
+                services.AddSingleton<DiscordPresenceService>();
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<PlaybackQueue>();
                 services.AddSingleton<IAudioEngine, LibVlcAudioEngine>();
