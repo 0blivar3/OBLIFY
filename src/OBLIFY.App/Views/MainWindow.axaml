@@ -430,6 +430,30 @@
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="12">
+              <TextBlock Text="AUDIO OUTPUT" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="Choose where OBLIFY sends audio. The system default is recommended unless you need a specific device."
+                         TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding AudioOutputDevices}"
+                          SelectedItem="{Binding SelectedAudioOutputDevice, Mode=TwoWay}"
+                          IsEnabled="{Binding !IsRefreshingAudioDevices}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshAudioOutputDevicesCommand}"
+                        IsEnabled="{Binding !IsRefreshingAudioDevices}"/>
+              </Grid>
+              <TextBlock Text="{Binding AudioOutputStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <TextBlock Text="If a selected device disappears, OBLIFY attempts to resume the current track through the system default output. Device enumeration depends on the audio backend."
+                         FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
     </Grid>
