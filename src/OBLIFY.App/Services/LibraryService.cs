@@ -35,9 +35,15 @@ public sealed class LibraryService(
         var scannedTracks = scanResult.Tracks;
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Tracks.ToListAsync(cancellationToken);
+        // Windows paths are case-insensitive; Unix-like paths are case-sensitive.
+        // Using the host filesystem semantics prevents distinct Linux/macOS paths
+        // (for example, "Music/Track.flac" and "Music/track.flac") from colliding.
+        var pathComparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
         var existingByPath = existing
-            .GroupBy(track => track.FilePath, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(track => track.FilePath, pathComparer)
+            .ToDictionary(group => group.Key, group => group.First(), pathComparer);
         var added = 0;
         var updated = 0;
 
