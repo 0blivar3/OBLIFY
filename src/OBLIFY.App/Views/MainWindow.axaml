@@ -234,27 +234,31 @@
               <TextBlock Text="DAILY ACTIVITY" FontWeight="Bold" FontSize="12"/>
               <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshMusicCalendarCommand}"/>
             </Grid>
-            <ItemsControl ItemsSource="{Binding CalendarWeekdays}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate><DataTemplate>
-                <Border Width="94" Margin="3,0,3,4">
-                  <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="11" Foreground="#A7A7A7"/>
-                </Border>
-              </DataTemplate></ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ItemsControl ItemsSource="{Binding CalendarDays}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate><DataTemplate>
-                <Border Width="94" Height="84" Background="#292929" CornerRadius="7" Padding="9" Margin="3"
-                        Opacity="{Binding Opacity}">
-                  <StackPanel Spacing="5">
-                    <TextBlock Text="{Binding DayLabel}" FontSize="12" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding PlayCount}" FontSize="20" FontWeight="Bold"/>
-                    <TextBlock Text="{Binding UniqueTracksLabel}" FontSize="10" Foreground="#D0D0D0"/>
-                  </StackPanel>
-                </Border>
-              </DataTemplate></ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel Width="700" Spacing="4">
+              <ItemsControl ItemsSource="{Binding CalendarWeekdays}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Width="94" Margin="3,0,3,4">
+                    <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="11" Foreground="#A7A7A7"/>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding CalendarDays}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Width="94" Height="84" Background="#292929" CornerRadius="7" Padding="9" Margin="3"
+                          Opacity="{Binding Opacity}">
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="{Binding DayLabel}" FontSize="12" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding PlayCount}" FontSize="20" FontWeight="Bold"/>
+                      <TextBlock Text="{Binding UniqueTracksLabel}" FontSize="10" Foreground="#D0D0D0"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
             <TextBlock Text="Each tile summarizes sessions and distinct tracks for one local calendar day. The activity bar is visually capped at 20 plays."
                        FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
           </StackPanel>
