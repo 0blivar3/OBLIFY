@@ -43,6 +43,85 @@ public sealed class LibraryServiceTests
     }
 
     [Fact]
+    public async Task ScanFolder_RestoresFavoritePlaylistAndHistoryByExactFilePath()
+    {
+        using var folder = new TemporaryDirectory();
+        await using var database = new TestDatabase();
+        var audioPath = Path.Combine(folder.Path, "revived.wav");
+        await File.WriteAllBytesAsync(audioPath, CreateWaveFile());
+        var originalTrack = CreateTrack(audioPath, "Archived title", "Archived artist");
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(originalTrack);
+            await db.SaveChangesAsync();
+        }
+
+        var factory = new TestDbContextFactory(database._options);
+        var userData = new UserMusicDataService(factory);
+        var playlists = new PlaylistService(factory);
+        var playlist = await playlists.CreatePlaylistAsync("Archived playlist");
+        await userData.SetFavoriteAsync(originalTrack.Id, true);
+        await playlists.AddTracksAsync(playlist.Id, [originalTrack.Id]);
+        await userData.RecordPlayAsync(originalTrack.Id, DateTimeOffset.UtcNow.AddMinutes(-5),
+            TimeSpan.FromMinutes(2), completed: true);
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Remove(await db.Tracks.SingleAsync(track => track.Id == originalTrack.Id));
+            await db.SaveChangesAsync();
+        }
+
+        var result = await database.CreateLibraryService().ScanFolderAsync(folder.Path);
+        Assert.True(result.IsComplete);
+        Assert.Equal(1, result.Added);
+        Assert.Equal(3, result.Relinked);
+
+        await using var verify = database.CreateDbContext();
+        var restoredTrack = await verify.Tracks.SingleAsync();
+        Assert.NotEqual(originalTrack.Id, restoredTrack.Id);
+        Assert.Equal(Path.GetFullPath(audioPath), restoredTrack.FilePath);
+
+        var favorite = Assert.Single(await userData.GetFavoritesAsync());
+        Assert.Equal(restoredTrack.Id, favorite.Id);
+        var playlistEntry = Assert.Single((await playlists.GetPlaylistAsync(playlist.Id))!.Entries);
+        Assert.Equal(restoredTrack.Id, playlistEntry.TrackId);
+        Assert.Equal(restoredTrack.Title, playlistEntry.DisplayTrack.Title);
+        var historyEntry = Assert.Single(await userData.GetHistoryAsync());
+        Assert.Equal(restoredTrack.Id, historyEntry.TrackId);
+        Assert.Equal(Path.GetFullPath(audioPath), historyEntry.TrackFilePath);
+    }
+
+    private static byte[] CreateWaveFile()
+    {
+        const int sampleRate = 8000;
+        const short channels = 1;
+        const short bitsPerSample = 16;
+        const int dataLength = sampleRate * channels * bitsPerSample / 8;
+        var data = new byte[44 + dataLength];
+        static void WriteAscii(byte[] target, int offset, string value) =>
+            System.Text.Encoding.ASCII.GetBytes(value).CopyTo(target, offset);
+        static void WriteInt32(byte[] target, int offset, int value) =>
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(offset, 4), value);
+        static void WriteInt16(byte[] target, int offset, short value) =>
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(target.AsSpan(offset, 2), value);
+
+        WriteAscii(data, 0, "RIFF");
+        WriteInt32(data, 4, data.Length - 8);
+        WriteAscii(data, 8, "WAVE");
+        WriteAscii(data, 12, "fmt ");
+        WriteInt32(data, 16, 16);
+        WriteInt16(data, 20, 1);
+        WriteInt16(data, 22, channels);
+        WriteInt32(data, 24, sampleRate);
+        WriteInt32(data, 28, sampleRate * channels * bitsPerSample / 8);
+        WriteInt16(data, 32, (short)(channels * bitsPerSample / 8));
+        WriteInt16(data, 34, bitsPerSample);
+        WriteAscii(data, 36, "data");
+        WriteInt32(data, 40, dataLength);
+        return data;
+    }
+
+    [Fact]
     public async Task GetTracksPageAsync_ReturnsStablePagesAndFiltersAcrossAllTracks()
     {
         using var folder = new TemporaryDirectory();
