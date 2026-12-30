@@ -20,7 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
-    private bool _isRefreshingAudioDevices;
+    private bool _suppressAudioOutputSelectionChange;
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
@@ -575,10 +575,10 @@ public partial class MainWindowViewModel : ObservableObject
                 AudioOutputDevices.Add(device);
 
             var selectedId = _playbackController.SelectedAudioOutputDeviceId;
-            _isRefreshingAudioDevices = true;
+            _suppressAudioOutputSelectionChange = true;
             SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(item =>
                 string.Equals(item.Id, selectedId ?? string.Empty, StringComparison.Ordinal)) ?? SystemDefaultAudioOutput;
-            _isRefreshingAudioDevices = false;
+            _suppressAudioOutputSelectionChange = false;
 
             AudioOutputStatus = devices.Count == 0
                 ? "The audio backend did not expose a device list. System default output remains available."
@@ -597,7 +597,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedAudioOutputDeviceChanged(AudioOutputDeviceInfo? value)
     {
-        if (_isRefreshingAudioDevices || value is null)
+        if (_suppressAudioOutputSelectionChange || value is null)
             return;
         _ = ApplyAudioOutputDeviceAsync(value);
     }
