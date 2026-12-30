@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OBLIFY.Infrastructure/OBLIFY.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/OBLIFY.App/OBLIFY.App.csproj" />
   </ItemGroup>
 </Project>
