@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using OBLIFY.App.Services;
 using OBLIFY.Core.Models;
 using OBLIFY.Infrastructure.Database;
@@ -106,7 +108,15 @@ public sealed class PlaylistServiceTests
             .UseSqlite(connection)
             .Options;
         await using (var db = new OblifyDbContext(options))
+        {
+            var latestTargetModel = db.GetService<IMigrationsAssembly>().Migrations.Last().Value.TargetModel;
+            var differ = db.GetService<IMigrationsModelDiffer>();
+            var differences = differ.GetDifferences(latestTargetModel.GetRelationalModel(), db.Model.GetRelationalModel());
+            Assert.True(differences.Count == 0,
+                "Latest migration model differs from runtime model: " +
+                string.Join(", ", differences.Select(operation => operation.GetType().Name)));
             await db.Database.MigrateAsync();
+        }
 
         var track = CreateTrack("Migrated track");
         await using (var db = new OblifyDbContext(options))
