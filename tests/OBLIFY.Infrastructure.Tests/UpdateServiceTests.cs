@@ -11,26 +11,26 @@ public sealed class UpdateServiceTests
     [Fact]
     public async Task CheckForUpdateReturnsNewerVerifiedReleaseMetadata()
     {
-        var installer = Encoding.UTF8.GetBytes("test-installer-payload");
-        var hash = Convert.ToHexString(SHA256.HashData(installer)).ToLowerInvariant();
-        using var client = CreateClient(CreateManifest(installer.Length, hash));
+        var package = Encoding.UTF8.GetBytes("test-package-payload");
+        var hash = Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
+        using var client = CreateClient(CreateManifest(package.Length, hash));
         var service = new UpdateService(client);
 
         var update = await service.CheckForUpdateAsync(new Version(0, 1, 0));
 
         Assert.NotNull(update);
         Assert.Equal(new Version(0, 2, 0), update.Version);
-        Assert.Equal("OBLIFY-0.2.0-win-x64-setup.exe", update.FileName);
-        Assert.Equal(installer.Length, update.Size);
+        Assert.Equal("OBLIFY-0.2.0-win-x64.zip", update.FileName);
+        Assert.Equal(package.Length, update.Size);
         Assert.Equal(hash, update.Sha256);
     }
 
     [Fact]
     public async Task CheckForUpdateReturnsNullWhenInstalledVersionIsCurrent()
     {
-        var installer = Encoding.UTF8.GetBytes("test-installer-payload");
-        var hash = Convert.ToHexString(SHA256.HashData(installer)).ToLowerInvariant();
-        using var client = CreateClient(CreateManifest(installer.Length, hash));
+        var package = Encoding.UTF8.GetBytes("test-package-payload");
+        var hash = Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
+        using var client = CreateClient(CreateManifest(package.Length, hash));
         var service = new UpdateService(client);
 
         var update = await service.CheckForUpdateAsync(new Version(0, 2, 0));
@@ -39,11 +39,11 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckForUpdateRejectsInstallerUrlsOutsideOfficialRepository()
+    public async Task CheckForUpdateRejectsPackageUrlsOutsideOfficialRepository()
     {
-        var installer = Encoding.UTF8.GetBytes("test-installer-payload");
-        var hash = Convert.ToHexString(SHA256.HashData(installer)).ToLowerInvariant();
-        var manifest = CreateManifest(installer.Length, hash)
+        var package = Encoding.UTF8.GetBytes("test-package-payload");
+        var hash = Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
+        var manifest = CreateManifest(package.Length, hash)
             .Replace("https://github.com/0blivar3/OBLIFY/", "https://example.com/", StringComparison.Ordinal);
         using var client = CreateClient(manifest);
         var service = new UpdateService(client);
@@ -53,11 +53,11 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
-    public async Task DownloadInstallerVerifiesSha256BeforePublishingFile()
+    public async Task DownloadPackageVerifiesSha256BeforePublishingFile()
     {
-        var installer = Encoding.UTF8.GetBytes("verified-installer-payload");
-        var hash = Convert.ToHexString(SHA256.HashData(installer)).ToLowerInvariant();
-        using var client = CreateClient(CreateManifest(installer.Length, hash), installer);
+        var package = Encoding.UTF8.GetBytes("verified-package-payload");
+        var hash = Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
+        using var client = CreateClient(CreateManifest(package.Length, hash), package);
         var service = new UpdateService(client);
         var update = await service.CheckForUpdateAsync(new Version(0, 1, 0));
         Assert.NotNull(update);
@@ -65,10 +65,10 @@ public sealed class UpdateServiceTests
         var directory = Path.Combine(Path.GetTempPath(), "OBLIFY-update-tests", Guid.NewGuid().ToString("N"));
         try
         {
-            var path = await service.DownloadInstallerAsync(update, directory);
+            var path = await service.DownloadUpdatePackageAsync(update, directory);
 
             Assert.True(File.Exists(path));
-            Assert.Equal(installer, await File.ReadAllBytesAsync(path));
+            Assert.Equal(package, await File.ReadAllBytesAsync(path));
             Assert.False(File.Exists(path + ".download"));
         }
         finally
@@ -79,12 +79,12 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
-    public async Task DownloadInstallerRejectsChecksumMismatchAndCleansPartialFile()
+    public async Task DownloadPackageRejectsChecksumMismatchAndCleansPartialFile()
     {
-        var installer = Encoding.UTF8.GetBytes("tampered-installer-payload");
-        var expected = Encoding.UTF8.GetBytes("different-installer-payload");
+        var package = Encoding.UTF8.GetBytes("tampered-package-payload");
+        var expected = Encoding.UTF8.GetBytes("different-package-payload");
         var hash = Convert.ToHexString(SHA256.HashData(expected)).ToLowerInvariant();
-        using var client = CreateClient(CreateManifest(installer.Length, hash), installer);
+        using var client = CreateClient(CreateManifest(package.Length, hash), package);
         var service = new UpdateService(client);
         var update = await service.CheckForUpdateAsync(new Version(0, 1, 0));
         Assert.NotNull(update);
@@ -92,7 +92,7 @@ public sealed class UpdateServiceTests
         var directory = Path.Combine(Path.GetTempPath(), "OBLIFY-update-tests", Guid.NewGuid().ToString("N"));
         try
         {
-            await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadInstallerAsync(update, directory));
+            await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadUpdatePackageAsync(update, directory));
             Assert.Empty(Directory.Exists(directory) ? Directory.GetFiles(directory) : Array.Empty<string>());
         }
         finally
@@ -102,7 +102,7 @@ public sealed class UpdateServiceTests
         }
     }
 
-    private static HttpClient CreateClient(string manifest, byte[]? installer = null) =>
+    private static HttpClient CreateClient(string manifest, byte[]? package = null) =>
         new(new StubHttpMessageHandler(request =>
         {
             if (request.RequestUri?.AbsolutePath.EndsWith("/latest.json", StringComparison.Ordinal) == true)
@@ -113,7 +113,7 @@ public sealed class UpdateServiceTests
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent(installer ?? [])
+                Content = new ByteArrayContent(package ?? [])
             };
         }));
 
@@ -125,9 +125,9 @@ public sealed class UpdateServiceTests
           "platform": "win-x64",
           "assets": [
             {
-              "kind": "installer",
-              "file": "OBLIFY-0.2.0-win-x64-setup.exe",
-              "url": "https://github.com/0blivar3/OBLIFY/releases/download/v0.2.0/OBLIFY-0.2.0-win-x64-setup.exe",
+              "kind": "package",
+              "file": "OBLIFY-0.2.0-win-x64.zip",
+              "url": "https://github.com/0blivar3/OBLIFY/releases/download/v0.2.0/OBLIFY-0.2.0-win-x64.zip",
               "size": {{size}},
               "sha256": "{{sha256}}"
             }
