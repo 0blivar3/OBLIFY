@@ -162,10 +162,10 @@ public sealed class LibraryService(
         db.Entry(folder).Property(item => item.LastScannedUtc).CurrentValue = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation(
-            "Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated, {Failed} skipped.",
-            normalizedPath, scannedTracks.Count, added, updated, scanResult.Failed);
+            "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Failed} skipped.",
+            normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, scanResult.Failed);
 
-        return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed, removed, scanResult.IsComplete);
+        return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, scanResult.Failed, removed, scanResult.IsComplete);
     }
 
     private static bool IsPathInsideFolder(string filePath, string folderPath)
