@@ -7,6 +7,9 @@ public interface IAudioEngine : IAsyncDisposable
     event Action<TimeSpan>? DurationChanged;
     event Action<string>? PlaybackError;
     event EventHandler? EndReached;
+    string? SelectedAudioOutputDeviceId { get; }
+    IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices();
+    Task<bool> SetAudioOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default);
     bool IsPlaying { get; }
     TimeSpan Position { get; }
     TimeSpan Duration { get; }
