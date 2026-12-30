@@ -26,6 +26,40 @@ public sealed class LibraryService(
             .ThenBy(track => track.Title).ToListAsync(cancellationToken);
     }
 
+    public async Task<int> GetTrackCountAsync(string? searchText = null, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var query = ApplySearch(db.Tracks.AsNoTracking(), searchText);
+        return await query.CountAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Track>> GetTracksPageAsync(
+        int pageIndex,
+        int pageSize,
+        string? searchText = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageIndex < 0) throw new ArgumentOutOfRangeException(nameof(pageIndex));
+        if (pageSize is < 1 or > 500) throw new ArgumentOutOfRangeException(nameof(pageSize), "Page size must be between 1 and 500.");
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await ApplySearch(db.Tracks.AsNoTracking(), searchText)
+            .OrderBy(track => track.Artist).ThenBy(track => track.Album).ThenBy(track => track.TrackNumber)
+            .ThenBy(track => track.Title).ThenBy(track => track.Id)
+            .Skip(checked(pageIndex * pageSize)).Take(pageSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    private static IQueryable<Track> ApplySearch(IQueryable<Track> query, string? searchText)
+    {
+        var term = searchText?.Trim();
+        if (string.IsNullOrEmpty(term)) return query;
+        return query.Where(track =>
+            EF.Functions.Like(track.Title, $"%{term}%") ||
+            EF.Functions.Like(track.Artist, $"%{term}%") ||
+            EF.Functions.Like(track.Album, $"%{term}%"));
+    }
+
     public async Task<IReadOnlyList<LibraryFolder>> GetFoldersAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
