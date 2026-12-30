@@ -61,6 +61,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _wrappedPeakHour = "—";
     [ObservableProperty] private string _wrappedMusicDna = "Your listening profile is still taking shape.";
     [ObservableProperty] private string _wrappedTopTrackShare = string.Empty;
+    [ObservableProperty] private string _wrappedComparisonSummary = "Compare this period with the one before it.";
+    [ObservableProperty] private string _wrappedComparisonStatus = string.Empty;
     public ObservableCollection<TrackListeningStat> WrappedTopTracks { get; } = [];
     public ObservableCollection<ArtistListeningStat> WrappedTopArtists { get; } = [];
     public ObservableCollection<AlbumListeningStat> WrappedTopAlbums { get; } = [];
@@ -243,7 +245,24 @@ public partial class MainWindowViewModel : ObservableObject
                 : periodStart.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) + " Wrapped";
 
             var snapshot = await _userMusicDataService.GetWrappedAsync(startUtc, endUtc, 5);
+            var previousStart = IsMonthlyWrapped ? periodStart.AddMonths(-1) : periodStart.AddYears(-1);
+            var previousEnd = periodStart;
+            var previousStartOffset = TimeZoneInfo.Local.GetUtcOffset(previousStart);
+            var previousEndOffset = TimeZoneInfo.Local.GetUtcOffset(previousEnd);
+            var previousStartUtc = new DateTimeOffset(DateTime.SpecifyKind(previousStart, DateTimeKind.Unspecified), previousStartOffset).ToUniversalTime();
+            var previousEndUtc = new DateTimeOffset(DateTime.SpecifyKind(previousEnd, DateTimeKind.Unspecified), previousEndOffset).ToUniversalTime();
+            var previous = await _userMusicDataService.GetWrappedAsync(previousStartUtc, previousEndUtc, 1);
             if (loadVersion != _wrappedLoadVersion) return;
+
+            var playDelta = snapshot.TotalPlays - previous.TotalPlays;
+            var timeDelta = snapshot.TotalListenedMilliseconds - previous.TotalListenedMilliseconds;
+            var playChange = FormatPeriodChange(playDelta, previous.TotalPlays);
+            var timeChange = FormatPeriodChange(timeDelta, previous.TotalListenedMilliseconds);
+            WrappedComparisonSummary = $"{playChange} plays · {timeChange} listening time";
+            WrappedComparisonStatus = previous.TotalPlays == 0
+                ? "No listening data in the previous period to compare against."
+                : $"Compared with {previousStart.ToString(IsMonthlyWrapped ? "MMMM yyyy" : "yyyy", System.Globalization.CultureInfo.CurrentCulture)}.";
+
             WrappedTopTracks.Clear();
             foreach (var item in snapshot.TopTracks) WrappedTopTracks.Add(item);
             WrappedTopArtists.Clear();
@@ -274,6 +293,15 @@ public partial class MainWindowViewModel : ObservableObject
             if (loadVersion == _wrappedLoadVersion)
                 WrappedStatus = $"Could not build Wrapped: {exception.Message}";
         }
+    }
+
+    private static string FormatPeriodChange(long difference, long previous)
+    {
+        var direction = difference > 0 ? "↑" : difference < 0 ? "↓" : "→";
+        var absolute = Math.Abs(difference);
+        var amount = absolute.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+        var percentage = previous > 0 ? $" ({(double)difference / previous:+0%;-0%;0%})" : string.Empty;
+        return $"{direction} {amount}{percentage}";
     }
 
     private async Task LoadStatisticsAsync()
