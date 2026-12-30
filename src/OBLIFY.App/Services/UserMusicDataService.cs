@@ -141,18 +141,18 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         if (fromDate is not null)
         {
             var localStart = DateTime.SpecifyKind(fromDate.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
-            sqlConditions.Add($"\\"PlayedAtUtc\\" >= {{{{sqlParameters.Count}}}}");
+            sqlConditions.Add($"\"PlayedAtUtc\" >= {{{sqlParameters.Count}}}");
             sqlParameters.Add(new DateTimeOffset(localStart.ToUniversalTime(), TimeSpan.Zero));
         }
         if (toDate is not null)
         {
             var localEnd = DateTime.SpecifyKind(toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Local);
-            sqlConditions.Add($"\\"PlayedAtUtc\\" < {{{{sqlParameters.Count}}}}");
+            sqlConditions.Add($"\"PlayedAtUtc\" < {{{sqlParameters.Count}}}");
             sqlParameters.Add(new DateTimeOffset(localEnd.ToUniversalTime(), TimeSpan.Zero));
         }
         if (!string.IsNullOrEmpty(normalizedSearch))
         {
-            sqlConditions.Add($"(instr(\\"TrackTitle\\", {{{{sqlParameters.Count}}}}) > 0 OR instr(\\"TrackArtist\\", {{{{sqlParameters.Count}}}}) > 0 OR instr(\\"TrackAlbum\\", {{{{sqlParameters.Count}}}}) > 0)");
+            sqlConditions.Add($"(instr(\"TrackTitle\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackArtist\", {{{sqlParameters.Count}}}) > 0 OR instr(\"TrackAlbum\", {{{sqlParameters.Count}}}) > 0)");
             sqlParameters.Add(normalizedSearch);
         }
         var whereSql = sqlConditions.Count == 0 ? "1 = 1" : string.Join(" AND ", sqlConditions);
@@ -160,7 +160,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         sqlParameters.Add(pageSize);
         var offsetIndex = sqlParameters.Count;
         sqlParameters.Add(safePageIndex * pageSize);
-        var pageSql = $"SELECT * FROM \\"ListeningHistory\\" WHERE {whereSql} ORDER BY \\"PlayedAtUtc\\" DESC, \\"Id\\" DESC LIMIT {{{{limitIndex}}}} OFFSET {{{{offsetIndex}}}}";
+        var pageSql = $"SELECT * FROM \"ListeningHistory\" WHERE {whereSql} ORDER BY \"PlayedAtUtc\" DESC, \"Id\" DESC LIMIT {{{limitIndex}}} OFFSET {{{offsetIndex}}}";
         var entries = await db.ListeningHistory.FromSqlRaw(pageSql, sqlParameters.ToArray())
             .AsNoTracking().Include(entry => entry.Track)
             .ToListAsync(cancellationToken);
