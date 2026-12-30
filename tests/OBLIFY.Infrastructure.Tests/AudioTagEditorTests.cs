@@ -7,6 +7,29 @@ namespace OBLIFY.Infrastructure.Tests;
 public sealed class AudioTagEditorTests
 {
     [Fact]
+    public async Task ApplyBatchAsync_RejectsFilesChangedAfterPreview()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"oblify-tag-stale-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var file = Path.Combine(directory, "track.wav");
+        try
+        {
+            WritePcmWave(file);
+            var editor = new AudioTagEditor(Path.Combine(directory, "backups"));
+            var preview = editor.Preview(file, new AudioTagChanges(Title: "New title"));
+            await File.AppendAllBytesAsync(file, [0x42]);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                editor.ApplyBatchAsync([preview], new AudioTagChanges(Title: "New title")));
+            Assert.False(Directory.Exists(Path.Combine(directory, "backups")));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ApplyCsvBatchAsync_RejectsDuplicateFilePathsBeforeWriting()
     {
         var path = Path.Combine(Path.GetTempPath(), $"oblify-duplicate-{Guid.NewGuid():N}.wav");
