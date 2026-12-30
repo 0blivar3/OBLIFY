@@ -18,7 +18,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     private static readonly IReadOnlyDictionary<string, string> Russian = new Dictionary<string, string>
     {
-        ["your_collection"] = "ВАША КОЛЛЕКЦИЯ",
+        ["home"] = "Главная", ["your_collection"] = "ВАША КОЛЛЕКЦИЯ",
         ["your_library"] = "Моя медиатека",
         ["your_local_collection_organized_in_one_place"] = "Вся ваша локальная музыкальная коллекция в одном месте.",
         ["details_panel"] = "Панель сведений",
@@ -69,7 +69,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["bit_depth"] = "ГЛУБИНА БИТ", ["channels"] = "КАНАЛЫ", ["title"] = "НАЗВАНИЕ",
         ["artist"] = "ИСПОЛНИТЕЛЬ", ["album"] = "АЛЬБОМ", ["genre_year"] = "ЖАНР / ГОД",
         ["last_modified"] = "ИЗМЕНЁН", ["codec"] = "КОДЕК", ["tag_quality"] = "КАЧЕСТВО ТЕГОВ",
-        ["audio_library_tools"] = "Инструменты медиатеки",
+        ["audio_library_tools"] = "Инструменты медиатеки", ["library_tools"] = "Инструменты медиатеки",
         ["library_audit_explain"] = "Поиск точных дубликатов, недоступных файлов и неполных метаданных. Проверка ничего не удаляет и не изменяет.",
         ["run_full_library_audit"] = "Проверить всю медиатеку",
         ["duplicate_detection_explain"] = "Для поиска точных дубликатов вычисляются SHA-256-хеши файлов целиком. На больших медиатеках это может занять время. Отсутствующие и нечитаемые файлы отмечаются отдельно.",
