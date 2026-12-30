@@ -107,8 +107,9 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             .ToList();
 
         var sinceUtc = DateTimeOffset.UtcNow.AddDays(-activityDays);
-        var recentEntries = await history
-            .Where(x => x.PlayedAtUtc >= sinceUtc)
+        var recentEntries = await db.ListeningHistory
+            .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {sinceUtc}")
+            .AsNoTracking()
             .Select(x => new { x.PlayedAtUtc, x.ListenedMilliseconds })
             .ToListAsync(cancellationToken);
         var dailyActivity = recentEntries
