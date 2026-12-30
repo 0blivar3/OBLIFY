@@ -48,6 +48,22 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isLibrarySection = true;
     [ObservableProperty] private bool _isHistorySection;
     [ObservableProperty] private bool _isStatisticsSection;
+    [ObservableProperty] private bool _isWrappedSection;
+    [ObservableProperty] private bool _isMonthlyWrapped = true;
+    [ObservableProperty] private int _wrappedPeriodOffset;
+    [ObservableProperty] private string _wrappedTitle = "Your listening story";
+    [ObservableProperty] private string _wrappedSummary = "Your recap will appear after you listen to music.";
+    [ObservableProperty] private string _wrappedStatus = string.Empty;
+    [ObservableProperty] private string _wrappedUniqueSummary = string.Empty;
+    [ObservableProperty] private string _wrappedPeakDay = "—";
+    [ObservableProperty] private string _wrappedPeakHour = "—";
+    [ObservableProperty] private string _wrappedMusicDna = "Your listening profile is still taking shape.";
+    [ObservableProperty] private string _wrappedTopTrackShare = string.Empty;
+    public ObservableCollection<TrackListeningStat> WrappedTopTracks { get; } = [];
+    public ObservableCollection<ArtistListeningStat> WrappedTopArtists { get; } = [];
+    public ObservableCollection<AlbumListeningStat> WrappedTopAlbums { get; } = [];
+    public ObservableCollection<GenreListeningStat> WrappedTopGenres { get; } = [];
+
     [ObservableProperty] private string _statisticsSummary = "Listening statistics will appear after you play music.";
     [ObservableProperty] private string _statisticsStatus = string.Empty;
     [ObservableProperty] private string _statisticsRangeLabel = "Last 30 days";
@@ -154,13 +170,107 @@ public partial class MainWindowViewModel : ObservableObject
         IsLibrarySection = value is "Your Library" or "Home" or "Search" or "Playlists" or "Liked Songs";
         IsHistorySection = value == "Listening History";
         IsStatisticsSection = value == "Statistics";
+        IsWrappedSection = value == "OBLIFY Wrapped";
         if (IsHistorySection) ApplyHistoryFilters();
         if (IsStatisticsSection) _ = LoadStatisticsAsync();
+        if (IsWrappedSection) _ = LoadWrappedAsync();
     }
 
     partial void OnHistoryFromDateChanged(string value) => ApplyHistoryFilters();
     partial void OnHistoryToDateChanged(string value) => ApplyHistoryFilters();
     partial void OnHistorySearchTextChanged(string value) => ApplyHistoryFilters();
+
+    partial void OnIsMonthlyWrappedChanged(bool value)
+    {
+        if (IsWrappedSection) _ = LoadWrappedAsync();
+    }
+
+    [RelayCommand]
+    private async Task PreviousWrappedPeriodAsync()
+    {
+        WrappedPeriodOffset--;
+        await LoadWrappedAsync();
+    }
+
+    [RelayCommand]
+    private async Task NextWrappedPeriodAsync()
+    {
+        if (WrappedPeriodOffset < 0) WrappedPeriodOffset++;
+        await LoadWrappedAsync();
+    }
+
+    [RelayCommand]
+    private async Task ShowMonthlyWrappedAsync()
+    {
+        IsMonthlyWrapped = true;
+        WrappedPeriodOffset = 0;
+        await LoadWrappedAsync();
+    }
+
+    [RelayCommand]
+    private async Task ShowYearlyWrappedAsync()
+    {
+        IsMonthlyWrapped = false;
+        WrappedPeriodOffset = 0;
+        await LoadWrappedAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshWrappedAsync() => await LoadWrappedAsync();
+
+    private async Task LoadWrappedAsync()
+    {
+        try
+        {
+            var today = DateTime.Today;
+            var currentPeriodStart = IsMonthlyWrapped
+                ? new DateTime(today.Year, today.Month, 1)
+                : new DateTime(today.Year, 1, 1);
+            var periodStart = IsMonthlyWrapped
+                ? currentPeriodStart.AddMonths(WrappedPeriodOffset)
+                : currentPeriodStart.AddYears(WrappedPeriodOffset);
+            var periodEnd = IsMonthlyWrapped ? periodStart.AddMonths(1) : periodStart.AddYears(1);
+
+            var startOffset = TimeZoneInfo.Local.GetUtcOffset(periodStart);
+            var endOffset = TimeZoneInfo.Local.GetUtcOffset(periodEnd);
+            var startUtc = new DateTimeOffset(DateTime.SpecifyKind(periodStart, DateTimeKind.Unspecified), startOffset).ToUniversalTime();
+            var endUtc = new DateTimeOffset(DateTime.SpecifyKind(periodEnd, DateTimeKind.Unspecified), endOffset).ToUniversalTime();
+
+            WrappedTitle = IsMonthlyWrapped
+                ? periodStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture) + " Wrapped"
+                : periodStart.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) + " Wrapped";
+
+            var snapshot = await _userMusicDataService.GetWrappedAsync(startUtc, endUtc, 5);
+            WrappedTopTracks.Clear();
+            foreach (var item in snapshot.TopTracks) WrappedTopTracks.Add(item);
+            WrappedTopArtists.Clear();
+            foreach (var item in snapshot.TopArtists) WrappedTopArtists.Add(item);
+            WrappedTopAlbums.Clear();
+            foreach (var item in snapshot.TopAlbums) WrappedTopAlbums.Add(item);
+            WrappedTopGenres.Clear();
+            foreach (var item in snapshot.TopGenres) WrappedTopGenres.Add(item);
+
+            WrappedSummary = snapshot.TotalPlays == 0
+                ? "No listening sessions were recorded in this period."
+                : $"{snapshot.TotalPlays:N0} plays · {FormatListeningTime(TimeSpan.FromMilliseconds(snapshot.TotalListenedMilliseconds))} of music";
+            WrappedUniqueSummary = $"{snapshot.UniqueTracks:N0} tracks · {snapshot.UniqueArtists:N0} artists · {snapshot.CompletedPlays:N0} completed plays";
+            WrappedPeakDay = snapshot.PeakDay?.ToString("ddd, dd MMM", System.Globalization.CultureInfo.CurrentCulture) ?? "No peak day yet";
+            WrappedPeakHour = snapshot.PeakHour is int hour ? $"{hour:00}:00–{(hour + 1) % 24:00}:00" : "No listening hour yet";
+            WrappedMusicDna = snapshot.TopGenres.Count == 0
+                ? "Genre DNA is unavailable because your tracks do not have genre tags yet."
+                : $"Your sound leaned towards {string.Join(", ", snapshot.TopGenres.Take(3).Select(item => item.Genre))}.";
+            WrappedTopTrackShare = snapshot.TopTracks.FirstOrDefault() is { } topTrack && snapshot.TotalPlays > 0
+                ? $"{topTrack.Track.Title} made up {(double)topTrack.PlayCount / snapshot.TotalPlays:P0} of your plays."
+                : "Your top track will appear here after your first session.";
+            WrappedStatus = snapshot.TotalPlays == 0
+                ? "Try another period or keep listening — OBLIFY will build this recap automatically."
+                : "Based on listening sessions saved locally on this device.";
+        }
+        catch (Exception exception)
+        {
+            WrappedStatus = $"Could not build Wrapped: {exception.Message}";
+        }
+    }
 
     private async Task LoadStatisticsAsync()
     {
