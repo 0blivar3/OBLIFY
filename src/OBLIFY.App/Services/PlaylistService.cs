@@ -91,8 +91,7 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
 
         if (added > 0)
         {
-            playlist = playlist with { DateModifiedUtc = DateTimeOffset.UtcNow };
-            db.Entry(await db.Playlists.FindAsync([playlistId], cancellationToken)!).Property(x => x.DateModifiedUtc).CurrentValue = playlist.DateModifiedUtc;
+            db.Entry(playlist).Property(item => item.DateModifiedUtc).CurrentValue = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
         }
         return added;
