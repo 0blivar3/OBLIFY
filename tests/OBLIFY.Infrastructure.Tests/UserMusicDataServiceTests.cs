@@ -130,6 +130,8 @@ public sealed class UserMusicDataServiceTests
                 await db.SaveChangesAsync();
             }
 
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.RestoreBackupAsync(databasePath));
+
             var safetyBackupPath = await service.RestoreBackupAsync(backupPath);
             Assert.True(File.Exists(safetyBackupPath));
 
