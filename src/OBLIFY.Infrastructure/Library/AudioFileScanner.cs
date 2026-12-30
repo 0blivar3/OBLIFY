@@ -78,7 +78,7 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
             foreach (var path in paths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!File.Exists(path))
+                if (!System.IO.File.Exists(path))
                     throw new FileNotFoundException("Audio file disappeared before metadata refresh.", path);
                 tracks.Add(ReadTrack(path, artworkCacheDirectory));
             }
