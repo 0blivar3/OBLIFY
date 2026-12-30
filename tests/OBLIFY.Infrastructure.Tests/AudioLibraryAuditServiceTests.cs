@@ -39,6 +39,32 @@ public sealed class AudioLibraryAuditServiceTests
     }
 
     [Fact]
+    public async Task AuditAsync_ReusesHashCacheWhenFileMetadataIsUnchanged()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"oblify-audit-cache-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var file = Path.Combine(directory, "cached.wav");
+        var cache = Path.Combine(directory, "cache", "hashes.json");
+        try
+        {
+            WritePcmWave(file);
+            var track = new Track { FilePath = file, Title = "Cached" };
+            var service = new AudioLibraryAuditService(cache);
+
+            var first = await service.AuditAsync([track]);
+            var second = await service.AuditAsync([track]);
+
+            Assert.Equal(0, first.CachedHashes);
+            Assert.Equal(1, second.CachedHashes);
+            Assert.True(File.Exists(cache));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task AuditAsync_DistinguishesMissingFiles()
     {
         var missing = Path.Combine(Path.GetTempPath(), $"oblify-missing-{Guid.NewGuid():N}.flac");
