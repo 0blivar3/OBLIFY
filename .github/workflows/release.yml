@@ -27,7 +27,11 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          if ($version -notmatch '^\\d+\\.\\d+\\.\\d+([.-][0-9A-Za-z.-]+)?
+          if ($version -notmatch '^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$') {
+            throw "Release tag must contain a valid semantic version, for example v0.1.0."
+          }
+          dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime win-x64 --self-contained true "-p:Version=$version" -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/OBLIFY-win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package portable build
         shell: pwsh
         run: Compress-Archive -Path artifacts/OBLIFY-win-x64/* -DestinationPath artifacts/OBLIFY-${{ github.ref_name }}-win-x64.zip
