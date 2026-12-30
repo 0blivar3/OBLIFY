@@ -322,6 +322,14 @@
           </Grid>
 
           <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16">
+            <StackPanel Spacing="6">
+              <TextBlock Text="PERIOD VS PREVIOUS" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <TextBlock Text="{Binding WrappedComparisonSummary}" FontSize="18" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding WrappedComparisonStatus}" FontSize="11" Foreground="#A7A7A7"/>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16">
             <StackPanel Spacing="8">
               <TextBlock Text="MUSIC DNA" FontSize="12" FontWeight="Bold"/>
               <TextBlock Text="{Binding WrappedMusicDna}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
