@@ -328,7 +328,7 @@ public partial class MainWindowViewModel : ObservableObject
             _availableUpdate = update;
             LatestUpdateVersion = update.Version.ToString(3);
             HasUpdateAvailable = true;
-            UpdateStatus = $"OBLIFY {LatestUpdateVersion} is available · {(update.Size / 1024d / 1024d):N1} MB. The installer will be checksum-verified before it starts.";
+            UpdateStatus = $"OBLIFY {LatestUpdateVersion} is available · {(update.Size / 1024d / 1024d):N1} MB. The portable update package will be checksum-verified before files are replaced.";
         }
         catch (Exception exception)
         {
@@ -347,6 +347,12 @@ public partial class MainWindowViewModel : ObservableObject
         if (update is null || IsDownloadingUpdate)
             return;
 
+        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+        {
+            UpdateStatus = "In-place updates are currently available for Windows x64 only.";
+            return;
+        }
+
         IsDownloadingUpdate = true;
         try
         {
@@ -356,15 +362,21 @@ public partial class MainWindowViewModel : ObservableObject
                 "OBLIFY", "Updates");
             var progress = new Progress<double>(value =>
                 UpdateStatus = $"Downloading OBLIFY {update.Version.ToString(3)}… {value:P0}");
-            var installerPath = await _updateService.DownloadInstallerAsync(
+            var packagePath = await _updateService.DownloadUpdatePackageAsync(
                 update, updateDirectory, progress);
-            UpdateStatus = "Download verified. Starting the SHA-256-verified GitHub release installer…";
-            using var installerProcess = UpdateService.StartInstaller(installerPath);
-            UpdateStatus = "Installer started. Follow its instructions to complete the update; your local library data is kept separately.";
+
+            var installDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory));
+            var executablePath = Path.Combine(installDirectory, "OBLIFY.exe");
+            UpdateStatus = "Download verified. Preparing to replace application files…";
+            _ = UpdateService.StartInPlaceUpdate(
+                packagePath, updateDirectory, installDirectory, executablePath, Environment.ProcessId);
+            UpdateStatus = "Update helper started. OBLIFY will close, replace its files and restart automatically.";
+            if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
         }
         catch (Exception exception)
         {
-            UpdateStatus = $"Update could not be installed: {exception.Message}";
+            UpdateStatus = $"Update could not be prepared: {exception.Message}";
         }
         finally
         {
