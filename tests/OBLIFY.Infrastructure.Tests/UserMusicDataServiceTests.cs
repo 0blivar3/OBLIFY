@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using OBLIFY.App.Services;
 using OBLIFY.Core.Models;
 using OBLIFY.Infrastructure.Database;
@@ -58,6 +59,43 @@ public sealed class UserMusicDataServiceTests
 
         await service.SetFavoriteAsync(track.Id, false);
         Assert.Empty(await service.GetFavoritesAsync());
+    }
+
+    [Fact]
+    public async Task DatabaseBackupCreatesConsistentReadableSqliteSnapshot()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack();
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var backupDirectory = Path.Combine(Path.GetTempPath(), "OBLIFY-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var service = new DatabaseBackupService(
+                new TestDbContextFactory(database.Options),
+                NullLogger<DatabaseBackupService>.Instance);
+
+            var backupPath = await service.CreateBackupAsync(backupDirectory);
+
+            Assert.True(File.Exists(backupPath));
+            await using var backup = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly }.ToString());
+            await backup.OpenAsync();
+            await using var command = backup.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM \"Tracks\";";
+            Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
+            command.CommandText = "PRAGMA integrity_check;";
+            Assert.Equal("ok", await command.ExecuteScalarAsync());
+        }
+        finally
+        {
+            if (Directory.Exists(backupDirectory))
+                Directory.Delete(backupDirectory, recursive: true);
+        }
     }
 
     [Fact]
