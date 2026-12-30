@@ -34,6 +34,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     public TimeSpan Position => _audioEngine.Position;
     public TimeSpan Duration => _audioEngine.Duration;
     public event Action? PlaybackPositionChanged;
+    public event Action? PlaybackDurationChanged;
     public IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices() => _audioEngine.GetAudioOutputDevices();
 
     public PlaybackController(IAudioEngine audioEngine, PlaybackQueue queue,
@@ -46,6 +47,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         _audioEngine.EndReached += OnEndReached;
         _audioEngine.PlaybackError += OnPlaybackError;
         _audioEngine.PositionChanged += OnPositionChanged;
+        _audioEngine.DurationChanged += OnDurationChanged;
         _audioEngine.AudioOutputRecovered += OnAudioOutputRecovered;
     }
 
@@ -372,13 +374,15 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         catch (Exception exception) { _logger.LogWarning(exception, "Could not record listening history for {TrackId}.", track.Id); }
     }
 
+    private void OnDurationChanged(TimeSpan duration) => PlaybackDurationChanged?.Invoke();
+
     private void OnPositionChanged(TimeSpan position)
     {
         if (_disposed || _sessionTrack is null || !_listeningClock.IsRunning) return;
         var now = Stopwatch.GetTimestamp();
         var previous = Interlocked.Read(ref _lastPeriodicSaveTimestamp);
-        PlaybackPositionChanged?.Invoke();
         if (previous != 0 && Stopwatch.GetElapsedTime(previous, now) < TimeSpan.FromSeconds(10)) return;
+        PlaybackPositionChanged?.Invoke();
         if (Interlocked.CompareExchange(ref _lastPeriodicSaveTimestamp, now, previous) != previous) return;
         _ = SaveStateAsync();
     }
@@ -426,6 +430,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         _audioEngine.EndReached -= OnEndReached;
         _audioEngine.PlaybackError -= OnPlaybackError;
         _audioEngine.PositionChanged -= OnPositionChanged;
+        _audioEngine.DurationChanged -= OnDurationChanged;
         _audioEngine.AudioOutputRecovered -= OnAudioOutputRecovered;
     }
 }
