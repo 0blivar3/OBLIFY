@@ -65,6 +65,38 @@ public sealed class PlaylistServiceTests
         Assert.False(await verify.Playlists.AnyAsync(item => item.Id == playlist.Id));
     }
 
+    [Fact]
+    public async Task PlaylistEntriesSurviveDeletingTheirLibraryTracks()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack("Archived track");
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new PlaylistService(new TestDbContextFactory(database.Options));
+        var playlist = await service.CreatePlaylistAsync("Long term");
+        await service.AddTracksAsync(playlist.Id, [track.Id]);
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Remove(await db.Tracks.SingleAsync(item => item.Id == track.Id));
+            await db.SaveChangesAsync();
+        }
+
+        var reloaded = await service.GetPlaylistAsync(playlist.Id);
+        var entry = Assert.Single(reloaded!.Entries);
+        Assert.Equal(track.Id, entry.TrackId);
+        Assert.Null(entry.Track);
+        Assert.Equal("Archived track", entry.DisplayTrack.Title);
+        Assert.Equal("Test Artist", entry.DisplayTrack.Artist);
+
+        await service.RemoveTrackAsync(playlist.Id, track.Id);
+        Assert.Empty((await service.GetPlaylistAsync(playlist.Id))!.Entries);
+    }
+
     private static Track CreateTrack(string title) => new()
     {
         FilePath = $"/music/{title}.flac",
