@@ -37,6 +37,7 @@ public sealed class AudioTagCsvImporter
         var columns = headers.Select((name, index) => (name, index))
             .ToDictionary(item => item.name, item => item.index, StringComparer.OrdinalIgnoreCase);
         var rows = new List<AudioTagCsvRow>();
+        var seenPaths = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
         for (var recordIndex = 1; recordIndex < records.Count; recordIndex++)
         {
@@ -62,6 +63,13 @@ public sealed class AudioTagCsvImporter
                 throw new FormatException($"CSV record {recordIndex + 1}: FilePath is required.");
             if (!Path.IsPathRooted(filePath))
                 filePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fullCsvPath)!, filePath));
+            else
+                filePath = Path.GetFullPath(filePath);
+
+            if (!AudioFileScanner.SupportedFileExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase))
+                throw new FormatException($"CSV record {recordIndex + 1}: unsupported audio file extension.");
+            if (!seenPaths.Add(filePath))
+                throw new FormatException($"CSV record {recordIndex + 1}: the same file path appears more than once.");
 
             var changes = new AudioTagChanges(
                 Title: Get("Title"),
