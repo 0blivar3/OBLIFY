@@ -86,6 +86,7 @@
                   <Border Padding="8,9" CornerRadius="6">
                     <Grid ColumnDefinitions="38,*,*,Auto,Auto" ColumnSpacing="12">
                       <Border Width="38" Height="38" Background="#303030" CornerRadius="4" ClipToBounds="True">
+                        <TextBlock Text="♫" FontSize="18" Foreground="{DynamicResource OblifyAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image Source="{Binding ArtworkPath, Converter={StaticResource ArtworkBitmapConverter}}" Stretch="UniformToFill"/>
                       </Border>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -110,7 +111,9 @@
       <StackPanel Spacing="12">
         <TextBlock Text="NOW PLAYING" FontSize="12" Foreground="#A7A7A7"/>
         <Border Height="220" Background="#292929" CornerRadius="8" ClipToBounds="True">
-          <Image Source="{Binding CurrentTrack.ArtworkPath, Converter={StaticResource ArtworkBitmapConverter}}" Stretch="UniformToFill"/>
+          <TextBlock Text="♫" FontSize="64" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#A970FF"/>
+          <TextBlock Text="♫" FontSize="25" Foreground="#A970FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Image Source="{Binding CurrentTrack.ArtworkPath, Converter={StaticResource ArtworkBitmapConverter}}" Stretch="UniformToFill"/>
         </Border>
         <TextBlock Text="{Binding CurrentTrack.Title, FallbackValue='Nothing playing'}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='Choose a track from your library'}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
