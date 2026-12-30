@@ -39,10 +39,15 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         if (listened < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(listened));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        if (!await db.Tracks.AnyAsync(x => x.Id == trackId, cancellationToken)) return;
+        var track = await db.Tracks.AsNoTracking().SingleOrDefaultAsync(x => x.Id == trackId, cancellationToken);
+        if (track is null) return;
         db.ListeningHistory.Add(new ListeningHistoryEntry
         {
             TrackId = trackId,
+            TrackTitle = track.Title,
+            TrackArtist = track.Artist,
+            TrackAlbum = track.Album,
+            TrackGenre = track.Genre,
             PlayedAtUtc = playedAtUtc.ToUniversalTime(),
             ListenedMilliseconds = (long)Math.Min(listened.TotalMilliseconds, long.MaxValue),
             Completed = completed
@@ -55,8 +60,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
     {
         if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var history = await db.ListeningHistory.AsNoTracking().Include(x => x.Track)
-            .Where(x => x.Track != null).ToListAsync(cancellationToken);
+        var history = await db.ListeningHistory.AsNoTracking().Include(x => x.Track).ToListAsync(cancellationToken);
         return history.OrderByDescending(x => x.PlayedAtUtc).ThenByDescending(x => x.Id)
             .Take(limit).ToList();
     }
@@ -72,32 +76,39 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         var totalPlays = await history.CountAsync(cancellationToken);
         var totalListened = await history.Select(x => (long?)x.ListenedMilliseconds)
             .SumAsync(cancellationToken) ?? 0;
-        var uniqueTracks = await history.Select(x => x.TrackId).Distinct().CountAsync(cancellationToken);
+        var entries = await history.Include(x => x.Track).ToListAsync(cancellationToken);
+        var uniqueTracks = entries.Select(x => x.TrackId?.ToString() ??
+                $"{Normalize(x.TrackTitle)}|{Normalize(x.TrackArtist)}|{Normalize(x.TrackAlbum)}")
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
-        var aggregates = await history.GroupBy(x => x.TrackId)
-            .Select(group => new
+        var aggregates = entries
+            .GroupBy(x => x.TrackId is Guid id ? $"id:{id}" :
+                $"snapshot:{Normalize(x.TrackTitle).ToUpperInvariant()}|{Normalize(x.TrackArtist).ToUpperInvariant()}|{Normalize(x.TrackAlbum).ToUpperInvariant()}")
+            .Select(group =>
             {
-                TrackId = group.Key,
-                PlayCount = group.Count(),
-                ListenedMilliseconds = group.Sum(x => x.ListenedMilliseconds)
-            })
-            .ToListAsync(cancellationToken);
-        var aggregateIds = aggregates.Select(x => x.TrackId).ToArray();
-        var tracks = await db.Tracks.AsNoTracking()
-            .Where(track => aggregateIds.Contains(track.Id))
-            .ToDictionaryAsync(track => track.Id, cancellationToken);
+                var first = group.First();
+                var track = first.Track ?? new Track
+                {
+                    Id = first.TrackId ?? Guid.Empty,
+                    FilePath = string.Empty,
+                    Title = first.TrackTitle,
+                    Artist = first.TrackArtist,
+                    Album = first.TrackAlbum,
+                    Genre = first.TrackGenre
+                };
+                return new { Track = track, PlayCount = group.Count(),
+                    ListenedMilliseconds = group.Sum(x => Math.Max(0, x.ListenedMilliseconds)) };
+            }).ToList();
 
         var topTracks = aggregates
-            .Where(x => tracks.ContainsKey(x.TrackId))
             .OrderByDescending(x => x.PlayCount)
             .ThenByDescending(x => x.ListenedMilliseconds)
             .Take(topLimit)
-            .Select(x => new TrackListeningStat(tracks[x.TrackId], x.PlayCount, x.ListenedMilliseconds))
+            .Select(x => new TrackListeningStat(x.Track, x.PlayCount, x.ListenedMilliseconds))
             .ToList();
 
         var topArtists = aggregates
-            .Where(x => tracks.ContainsKey(x.TrackId))
-            .GroupBy(x => string.IsNullOrWhiteSpace(tracks[x.TrackId].Artist) ? "Unknown Artist" : tracks[x.TrackId].Artist.Trim(),
+            .GroupBy(x => string.IsNullOrWhiteSpace(x.Track.Artist) ? "Unknown Artist" : x.Track.Artist.Trim(),
                 StringComparer.OrdinalIgnoreCase)
             .Select(group => new ArtistListeningStat(group.Key, group.Sum(x => x.PlayCount),
                 group.Sum(x => x.ListenedMilliseconds)))
@@ -139,27 +150,33 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             from entry in db.ListeningHistory
                 .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {startUtc} AND \"PlayedAtUtc\" < {endUtcExclusive}")
                 .AsNoTracking()
-            join track in db.Tracks.AsNoTracking() on entry.TrackId equals track.Id
+            join track in db.Tracks.AsNoTracking() on entry.TrackId equals track.Id into trackJoin
+            from track in trackJoin.DefaultIfEmpty()
             select new
             {
                 entry.TrackId,
+                entry.TrackTitle,
+                entry.TrackArtist,
+                entry.TrackAlbum,
+                entry.TrackGenre,
                 entry.PlayedAtUtc,
                 entry.ListenedMilliseconds,
                 entry.Completed,
-                track.Title,
-                track.Artist,
-                track.Album,
-                track.Genre
+                Title = track == null ? entry.TrackTitle : track.Title,
+                Artist = track == null ? entry.TrackArtist : track.Artist,
+                Album = track == null ? entry.TrackAlbum : track.Album,
+                Genre = track == null ? entry.TrackGenre : track.Genre
             }).ToListAsync(cancellationToken);
 
-        var trackGroups = entries.GroupBy(entry => entry.TrackId).ToList();
+        var trackGroups = entries.GroupBy(entry => entry.TrackId is Guid id ? $"id:{id}" :
+            $"snapshot:{Normalize(entry.Title).ToUpperInvariant()}|{Normalize(entry.Artist).ToUpperInvariant()}|{Normalize(entry.Album).ToUpperInvariant()}").ToList();
         var topTracks = trackGroups
             .Select(group =>
             {
                 var first = group.First();
                 return new TrackListeningStat(new Track
                 {
-                    Id = first.TrackId,
+                    Id = first.TrackId ?? Guid.Empty,
                     FilePath = string.Empty,
                     Title = first.Title,
                     Artist = first.Artist,
