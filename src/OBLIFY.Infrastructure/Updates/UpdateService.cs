@@ -23,7 +23,7 @@ public sealed class UpdateService(HttpClient httpClient)
         using var response = await httpClient.GetAsync(
             ManifestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
+            throw new HttpRequestException("No public OBLIFY release manifest is available yet.", null, response.StatusCode);
         response.EnsureSuccessStatusCode();
 
         if (response.Content.Headers.ContentLength is > 262144)
@@ -116,10 +116,14 @@ public sealed class UpdateService(HttpClient httpClient)
                 await output.FlushAsync(cancellationToken);
             }
 
-            await using var verificationStream = new FileStream(
+            byte[] actualHash;
+            await using (var verificationStream = new FileStream(
                 temporaryPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var actualHash = await SHA256.HashDataAsync(verificationStream, cancellationToken);
+                81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                actualHash = await SHA256.HashDataAsync(verificationStream, cancellationToken);
+            }
+
             var expectedHash = Convert.FromHexString(update.Sha256);
             if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
                 throw new InvalidDataException("The installer SHA-256 checksum does not match the release manifest.");
