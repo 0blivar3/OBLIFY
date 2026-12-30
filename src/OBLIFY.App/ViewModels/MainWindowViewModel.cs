@@ -54,6 +54,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isWrappedSection;
     [ObservableProperty] private bool _isSettingsSection;
     [ObservableProperty] private bool _isCreatingBackup;
+    [ObservableProperty] private bool _isRestoringBackup;
+    [ObservableProperty] private bool _isRestoreConfirmed;
     [ObservableProperty] private string _backupStatus = "Your listening data is stored locally on this device.";
     [ObservableProperty] private bool _isMonthlyWrapped = true;
     [ObservableProperty] private int _wrappedPeriodOffset;
@@ -567,6 +569,41 @@ public partial class MainWindowViewModel : ObservableObject
         finally
         {
             IsCreatingBackup = false;
+        }
+    }
+
+    public async Task RestoreDatabaseBackupAsync(string backupPath)
+    {
+        if (IsRestoringBackup) return;
+        if (!IsRestoreConfirmed)
+        {
+            BackupStatus = "Confirm that you understand the current local database will be replaced.";
+            return;
+        }
+
+        IsRestoringBackup = true;
+        BackupStatus = "Stopping playback and validating the selected backup…";
+        try
+        {
+            await _playbackController.StopAsync();
+            var safetyBackupPath = await _databaseBackupService.RestoreBackupAsync(backupPath);
+            await LoadLibraryAsync();
+            await LoadLibraryFoldersAsync();
+            await LoadPlaylistsAsync();
+            await LoadUserMusicDataAsync();
+            await LoadStatisticsAsync();
+            await RestorePlayerStateAsync();
+            RefreshQueue();
+            IsRestoreConfirmed = false;
+            BackupStatus = $"Database restored. Previous data was saved to: {safetyBackupPath}";
+        }
+        catch (Exception exception)
+        {
+            BackupStatus = $"Restore failed: {exception.Message}";
+        }
+        finally
+        {
+            IsRestoringBackup = false;
         }
     }
 
