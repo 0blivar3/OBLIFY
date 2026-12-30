@@ -714,8 +714,12 @@
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="20">
             <StackPanel Spacing="8">
               <TextBlock Text="{loc:Loc Key=audio_quality_mode, Fallback='AUDIO QUALITY MODE'}" FontSize="12" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <CheckBox Content="{loc:Loc Key=use_wasapi_exclusive, Fallback='Use WASAPI exclusive output (Windows)'}"
+                        IsChecked="{Binding UseWasapiExclusiveOutput}" IsEnabled="{Binding IsExclusiveAudioAvailable}"/>
               <TextBlock Text="{loc:Loc Key=exclusive_audio_mode, Fallback='WASAPI Exclusive — direct output without the Windows system mixer.'}"
                          IsVisible="{Binding IsExclusiveAudioOutput}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{loc:Loc Key=audio_output_restart_required, Fallback='Restart OBLIFY to apply this audio output change.'}"
+                         IsVisible="{Binding AudioOutputRestartRequired}" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
               <TextBlock Text="{loc:Loc Key=exclusive_audio_explain, Fallback='On Windows, OBLIFY uses WASAPI exclusive mode. Software volume is fixed at 100% to avoid changing the signal. Adjust volume on your DAC, amplifier or output device. Native sample-rate and bit-depth support depends on the decoder, driver and audio device; absolute Bit-Perfect guarantees for every file are not possible.'}"
                          IsVisible="{Binding IsExclusiveAudioOutput}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
               <TextBlock Text="{loc:Loc Key=shared_audio_mode, Fallback='The platform audio output is in use. The OS or driver may mix streams or convert the audio format.'}"
