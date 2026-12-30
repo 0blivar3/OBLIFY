@@ -21,6 +21,8 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly OBLIFY.Infrastructure.Library.AudioFileInspector _audioFileInspector;
     private readonly AudioLibraryAuditService _audioLibraryAuditService;
     private readonly AudioTagEditor _audioTagEditor;
+    private readonly AudioTagCsvImporter _audioTagCsvImporter;
+    private IReadOnlyList<AudioTagCsvRow>? _pendingCsvTagRows;
     private AudioTagChanges? _pendingBatchTagChanges;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
@@ -106,10 +108,21 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isSearchingInspectorTracks;
     public ObservableCollection<Track> InspectorTracks { get; } = [];
     public ObservableCollection<LibraryAuditIssue> LibraryAuditIssues { get; } = [];
+    public ObservableCollection<DuplicateFileGroup> DuplicateFileGroups { get; } = [];
+    public ObservableCollection<AudioTagCsvPreviewRow> CsvTagPreviews { get; } = [];
     public ObservableCollection<AudioTagEditPreview> TagEditPreviews { get; } = [];
     [ObservableProperty] private string _batchTagTitle = string.Empty;
     [ObservableProperty] private string _batchTagArtist = string.Empty;
     [ObservableProperty] private string _batchTagAlbum = string.Empty;
+    [ObservableProperty] private string _batchTagAlbumArtist = string.Empty;
+    [ObservableProperty] private string _batchTagGenre = string.Empty;
+    [ObservableProperty] private string _batchTagComposer = string.Empty;
+    [ObservableProperty] private string _batchTagYear = string.Empty;
+    [ObservableProperty] private string _batchTagTrackNumber = string.Empty;
+    [ObservableProperty] private string _batchTagDiscNumber = string.Empty;
+    [ObservableProperty] private string _batchTagBpm = string.Empty;
+    [ObservableProperty] private bool _isCsvTagEditConfirmed;
+    [ObservableProperty] private string _csvTagImportStatus = "Import a CSV with one row per file to prepare per-track changes.";
     [ObservableProperty] private string _tagEditPreviewStatus = "Search for tracks, enter only the tags to change, then preview.";
     [ObservableProperty] private bool _isPreviewingTagEdits;
     [ObservableProperty] private bool _isApplyingTagEdits;
@@ -143,7 +156,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService, AudioTagEditor audioTagEditor, AudioTagCsvImporter audioTagCsvImporter)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -154,6 +167,7 @@ public partial class MainWindowViewModel : ObservableObject
         _audioFileInspector = audioFileInspector;
         _audioLibraryAuditService = audioLibraryAuditService;
         _audioTagEditor = audioTagEditor;
+        _audioTagCsvImporter = audioTagCsvImporter;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -338,6 +352,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (IsAuditingLibrary) return;
         IsAuditingLibrary = true;
         LibraryAuditIssues.Clear();
+        DuplicateFileGroups.Clear();
         LibraryAuditStatus = "Checking file availability, tags and exact file hashes…";
         try
         {
@@ -347,8 +362,11 @@ public partial class MainWindowViewModel : ObservableObject
             var result = await _audioLibraryAuditService.AuditAsync(tracks, progress);
             foreach (var issue in result.Issues)
                 LibraryAuditIssues.Add(issue);
+            foreach (var group in result.DuplicateFileGroups)
+                DuplicateFileGroups.Add(group);
             LibraryAuditStatus = $"{result.CheckedFiles:N0} files checked · {result.UnavailableFiles:N0} unavailable · " +
-                                 $"{result.DuplicateGroups:N0} exact duplicate groups · {result.MetadataIssues:N0} metadata issues.";
+                                 $"{result.DuplicateGroups:N0} exact duplicate groups · {result.MetadataIssues:N0} metadata issues · " +
+                                 $"{result.CachedHashes:N0} hashes reused from cache.";
         }
         catch (Exception exception)
         {
@@ -413,10 +431,39 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private AudioTagChanges BuildBatchTagChanges() => new(
-        Title: string.IsNullOrWhiteSpace(BatchTagTitle) ? null : BatchTagTitle.Trim(),
-        Artist: string.IsNullOrWhiteSpace(BatchTagArtist) ? null : BatchTagArtist.Trim(),
-        Album: string.IsNullOrWhiteSpace(BatchTagAlbum) ? null : BatchTagAlbum.Trim());
+    private bool TryBuildBatchTagChanges(out AudioTagChanges changes, out string error)
+    {
+        uint? ParseNumber(string value, string field)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            if (!uint.TryParse(value.Trim(), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                throw new FormatException($"{field} must be a non-negative integer.");
+            return parsed;
+        }
+
+        try
+        {
+            changes = new AudioTagChanges(
+                Title: NullIfBlank(BatchTagTitle), Artist: NullIfBlank(BatchTagArtist),
+                Album: NullIfBlank(BatchTagAlbum), AlbumArtist: NullIfBlank(BatchTagAlbumArtist),
+                Genre: NullIfBlank(BatchTagGenre), Year: ParseNumber(BatchTagYear, "Year"),
+                TrackNumber: ParseNumber(BatchTagTrackNumber, "Track number"),
+                Composer: NullIfBlank(BatchTagComposer), DiscNumber: ParseNumber(BatchTagDiscNumber, "Disc number"),
+                BeatsPerMinute: ParseNumber(BatchTagBpm, "BPM"));
+            error = changes == new AudioTagChanges() ? "Enter at least one tag value." : string.Empty;
+            return error.Length == 0;
+        }
+        catch (FormatException exception)
+        {
+            changes = new AudioTagChanges();
+            error = exception.Message;
+            return false;
+        }
+    }
+
+    private static string? NullIfBlank(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     [RelayCommand]
     private async Task PreviewBatchTagEditsAsync()
@@ -427,10 +474,9 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var changes = BuildBatchTagChanges();
-        if (changes.Title is null && changes.Artist is null && changes.Album is null)
+        if (!TryBuildBatchTagChanges(out var changes, out var validationError))
         {
-            TagEditPreviewStatus = "Enter at least one new tag value. Blank fields are left unchanged.";
+            TagEditPreviewStatus = validationError + " Blank fields are left unchanged.";
             return;
         }
 
@@ -459,7 +505,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task ApplyBatchTagEditsAsync()
     {
         if (!IsBatchTagEditConfirmed || TagEditPreviews.Count == 0 ||
-            TagEditPreviews.Count != InspectorTracks.Count || BuildBatchTagChanges() != _pendingBatchTagChanges)
+            TagEditPreviews.Count != InspectorTracks.Count || !TryBuildBatchTagChanges(out var currentChanges, out _) || currentChanges != _pendingBatchTagChanges)
         {
             TagEditPreviewStatus = "Create a fresh preview and confirm the batch before applying it.";
             return;
@@ -488,6 +534,50 @@ public partial class MainWindowViewModel : ObservableObject
         finally
         {
             IsApplyingTagEdits = false;
+        }
+    }
+
+    public async Task ImportTagCsvAsync(string csvPath)
+    {
+        CsvTagPreviews.Clear();
+        _pendingCsvTagRows = null;
+        IsCsvTagEditConfirmed = false;
+        try
+        {
+            var rows = await _audioTagCsvImporter.ImportAsync(csvPath);
+            var previews = await Task.Run(() => rows.Select(row =>
+                new AudioTagCsvPreviewRow(row.RowNumber, _audioTagEditor.Preview(row.FilePath, row.Changes))).ToArray());
+            _pendingCsvTagRows = rows;
+            foreach (var preview in previews) CsvTagPreviews.Add(preview);
+            CsvTagImportStatus = $"Preview ready: {rows.Count:N0} per-file changes. No files have been modified.";
+        }
+        catch (Exception exception)
+        {
+            CsvTagImportStatus = $"CSV import failed: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplyImportedTagCsvAsync()
+    {
+        if (!IsCsvTagEditConfirmed || _pendingCsvTagRows is null ||
+            _pendingCsvTagRows.Count == 0 || _pendingCsvTagRows.Count != CsvTagPreviews.Count)
+        {
+            CsvTagImportStatus = "Import and review a CSV preview, then confirm before applying.";
+            return;
+        }
+
+        try
+        {
+            var count = _pendingCsvTagRows.Count;
+            await _audioTagEditor.ApplyCsvBatchAsync(_pendingCsvTagRows);
+            CsvTagImportStatus = $"Applied {count:N0} CSV changes. Original files were backed up.";
+            _pendingCsvTagRows = null;
+            IsCsvTagEditConfirmed = false;
+        }
+        catch (Exception exception)
+        {
+            CsvTagImportStatus = $"CSV batch failed: {exception.Message}";
         }
     }
 
