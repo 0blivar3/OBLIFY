@@ -17,7 +17,7 @@ public sealed class AudioTagEditorTests
             WritePcmWave(file);
             var editor = new AudioTagEditor(Path.Combine(directory, "backups"));
             var preview = editor.Preview(file, new AudioTagChanges(Title: "New title"));
-            await File.AppendAllBytesAsync(file, [0x42]);
+            File.WriteAllBytes(file, File.ReadAllBytes(file).Concat(new byte[] { 0x42 }).ToArray());
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 editor.ApplyBatchAsync([preview], new AudioTagChanges(Title: "New title")));
