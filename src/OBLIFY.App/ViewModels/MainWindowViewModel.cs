@@ -11,6 +11,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly LibraryService _libraryService;
     private readonly PlaybackController _playbackController;
     private CancellationTokenSource? _scanCancellation;
+    private int _libraryLoadVersion;
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
@@ -218,14 +219,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadLibraryAsync()
     {
+        var loadVersion = Interlocked.Increment(ref _libraryLoadVersion);
         try
         {
             var query = SearchText.Trim();
-            _totalTrackCount = await _libraryService.GetTrackCountAsync(query);
-            var maxPage = Math.Max(0, (_totalTrackCount - 1) / PageSize);
+            var totalTrackCount = await _libraryService.GetTrackCountAsync(query);
+            if (loadVersion != Volatile.Read(ref _libraryLoadVersion)) return;
+
+            var maxPage = Math.Max(0, (totalTrackCount - 1) / PageSize);
             if (CurrentPageIndex > maxPage) CurrentPageIndex = maxPage;
 
             var tracks = await _libraryService.GetTracksPageAsync(CurrentPageIndex, PageSize, query);
+            if (loadVersion != Volatile.Read(ref _libraryLoadVersion)) return;
+
+            _totalTrackCount = totalTrackCount;
             Tracks.Clear();
             FilteredTracks.Clear();
             foreach (var track in tracks)
