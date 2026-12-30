@@ -18,6 +18,8 @@
           <Button Content="♫   Playlists" Command="{Binding NavigateCommand}" CommandParameter="Playlists"/>
           <Button Content="♥   Liked Songs" Command="{Binding NavigateCommand}" CommandParameter="Liked Songs"/>
           <Button Content="◷   Listening History" Command="{Binding NavigateCommand}" CommandParameter="Listening History"/>
+          <Button Content="▦   Music Calendar" Command="{Binding NavigateCommand}" CommandParameter="Music Calendar"/>
+          <Button Content="⌁   Audio Inspector" Command="{Binding NavigateCommand}" CommandParameter="Audio Inspector"/>
           <Separator Margin="0,12"/>
           <Button Content="◌   Statistics" Command="{Binding NavigateCommand}" CommandParameter="Statistics"/>
           <Button Content="✦   OBLIFY Wrapped" Command="{Binding NavigateCommand}" CommandParameter="OBLIFY Wrapped"/>
@@ -127,7 +129,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <Border Padding="8,9" CornerRadius="6">
-                    <Grid ColumnDefinitions="38,*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="38,*,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                       <Border Width="38" Height="38" Background="#303030" CornerRadius="4" ClipToBounds="True">
                         <Grid>
                           <TextBlock Text="♫" FontSize="18" Foreground="{DynamicResource OblifyAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -143,6 +145,7 @@
                       <Button Grid.Column="4" Content="♥" Padding="8,5" ToolTip.Tip="Toggle liked song" Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
                       <Button Grid.Column="5" Content="Queue" Padding="10,5" Command="{Binding $parent[Window].DataContext.AddToQueueCommand}" CommandParameter="{Binding}"/>
                       <Button Grid.Column="6" Content="Play" Padding="12,5" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
+                      <Button Grid.Column="7" Content="Info" Padding="9,5" ToolTip.Tip="Inspect audio file" Command="{Binding $parent[Window].DataContext.InspectTrackCommand}" CommandParameter="{Binding}"/>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -206,7 +209,96 @@
       </Grid>
     </Grid>
 
-    <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,*,*" Margin="28" IsVisible="{Binding IsStatisticsSection}">
+    
+    <Grid Grid.Row="0" Grid.Column="1" Margin="28" IsVisible="{Binding IsMusicCalendarSection}">
+      <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Music Calendar" FontSize="30" FontWeight="Bold"/>
+            <TextBlock Text="Your listening activity, day by day." Foreground="#A7A7A7"/>
+          </StackPanel>
+          <Button Grid.Column="1" Content="←" Command="{Binding PreviousCalendarMonthCommand}" VerticalAlignment="Center" Margin="4,0"/>
+          <TextBlock Grid.Column="2" Text="{Binding CalendarMonthTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
+          <Button Grid.Column="3" Content="→" Command="{Binding NextCalendarMonthCommand}" VerticalAlignment="Center" Margin="4,0"/>
+        </Grid>
+        <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
+          <StackPanel Spacing="6">
+            <TextBlock Text="MONTHLY OVERVIEW" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+            <TextBlock Text="{Binding CalendarSummary}" FontSize="19" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding CalendarStatus}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="DAILY ACTIVITY" FontWeight="Bold" FontSize="12"/>
+              <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshMusicCalendarCommand}"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding CalendarDays}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Border Width="104" Height="96" Background="#292929" CornerRadius="7" Padding="9" Margin="3">
+                  <StackPanel Spacing="5">
+                    <TextBlock Text="{Binding Date, StringFormat={}{0:ddd, dd}}" FontSize="11"/>
+                    <TextBlock Text="{Binding PlayCount}" FontSize="20" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding UniqueTracks, StringFormat={}{0} tracks}" FontSize="10" Foreground="#D0D0D0"/>
+                    <ProgressBar Minimum="0" Maximum="20" Value="{Binding PlayCount}" Height="5"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Each tile summarizes sessions and distinct tracks for one local calendar day. The activity bar is visually capped at 20 plays."
+                       FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="0" Grid.Column="1" Margin="28" IsVisible="{Binding IsAudioInspectorSection}">
+      <ScrollViewer>
+        <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Left">
+          <TextBlock Text="Audio Inspector" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="Technical details and metadata from the original audio file." Foreground="#A7A7A7"/>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
+            <StackPanel Spacing="12">
+              <TextBlock Text="SELECT AUDIO FILE" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedInspectorTrack, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="Inspect" Command="{Binding InspectSelectedAudioCommand}" IsEnabled="{Binding !IsInspectingAudio}"/>
+              </Grid>
+              <TextBlock Text="{Binding AudioInspectorStatus}" Foreground="#A7A7A7" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{Binding AudioInspection.FileName}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding AudioInspection.FilePath}" FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+              <Separator/>
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
+                <StackPanel><TextBlock Text="CONTAINER" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Container}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Text="MIME TYPE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.MimeType}"/></StackPanel>
+                <StackPanel Grid.Row="1"><TextBlock Text="DURATION" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Duration}"/></StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="FILE SIZE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.FileSizeDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="2"><TextBlock Text="BITRATE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitrateDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="SAMPLE RATE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.SampleRateDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="3"><TextBlock Text="BIT DEPTH" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.BitDepthDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="1"><TextBlock Text="CHANNELS" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ChannelsDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="4"><TextBlock Text="TITLE" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Title}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="1"><TextBlock Text="ARTIST" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Artist}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="5"><TextBlock Text="ALBUM" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.Album}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="5" Grid.Column="1"><TextBlock Text="GENRE / YEAR" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.GenreYearDisplay}" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Grid.Row="6"><TextBlock Text="TRACK NUMBER" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.TrackNumberDisplay}"/></StackPanel>
+                <StackPanel Grid.Row="6" Grid.Column="1"><TextBlock Text="LAST MODIFIED" FontSize="10" Foreground="#888888"/><TextBlock Text="{Binding AudioInspection.ModifiedDisplay}"/></StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+<Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,Auto,*,*" Margin="28" IsVisible="{Binding IsStatisticsSection}">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="4">
           <TextBlock Text="Statistics" FontSize="30" FontWeight="Bold"/>
