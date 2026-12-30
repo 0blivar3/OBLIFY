@@ -20,7 +20,11 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
             b.Property<bool>("Completed").HasColumnType("INTEGER");
             b.Property<long>("ListenedMilliseconds").HasColumnType("INTEGER");
             b.Property<DateTimeOffset>("PlayedAtUtc").HasColumnType("TEXT");
-            b.Property<Guid>("TrackId").HasColumnType("TEXT");
+            b.Property<Guid?>("TrackId").HasColumnType("TEXT");
+            b.Property<string>("TrackTitle").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackArtist").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackAlbum").IsRequired().HasColumnType("TEXT");
+            b.Property<string>("TrackGenre").HasColumnType("TEXT");
             b.HasKey("Id");
             b.HasIndex("PlayedAtUtc");
             b.HasIndex("TrackId", "PlayedAtUtc");
@@ -90,7 +94,7 @@ public sealed class OblifyDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("OBLIFY.Core.Models.ListeningHistoryEntry", b =>
         {
             b.HasOne("OBLIFY.Core.Models.Track", "Track")
-                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                .WithMany().HasForeignKey("TrackId").OnDelete(DeleteBehavior.SetNull);
             b.Navigation("Track");
         });
 
