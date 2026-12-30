@@ -538,14 +538,21 @@ public partial class MainWindowViewModel : ObservableObject
 
             var editedPaths = TagEditPreviews.Select(preview => preview.FilePath).ToArray();
             var backups = await _audioTagEditor.ApplyBatchAsync(editedPaths, _pendingBatchTagChanges!);
-            var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
             IsBatchTagEditConfirmed = false;
             _pendingBatchTagChanges = null;
-            TagEditPreviewStatus = $"Updated {backups.Count:N0} files · refreshed {refreshed:N0} library records. Original files were backed up.";
-            await LoadLibraryAsync();
-            await LoadPlaylistsAsync();
-            await LoadUserMusicDataAsync();
-            await SearchInspectorTracksAsync();
+            try
+            {
+                var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
+                TagEditPreviewStatus = $"Updated {backups.Count:N0} files · refreshed {refreshed:N0} library records. Original files were backed up.";
+                await LoadLibraryAsync();
+                await LoadPlaylistsAsync();
+                await LoadUserMusicDataAsync();
+                await SearchInspectorTracksAsync();
+            }
+            catch (Exception refreshException)
+            {
+                TagEditPreviewStatus = $"Tags were updated and backed up, but the library refresh failed: {refreshException.Message}";
+            }
         }
         catch (Exception exception)
         {
@@ -592,14 +599,21 @@ public partial class MainWindowViewModel : ObservableObject
             var editedPaths = _pendingCsvTagRows.Select(row => row.FilePath).ToArray();
             var count = _pendingCsvTagRows.Count;
             await _audioTagEditor.ApplyCsvBatchAsync(_pendingCsvTagRows);
-            var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
-            CsvTagImportStatus = $"Applied {count:N0} CSV changes · refreshed {refreshed:N0} library records. Original files were backed up.";
             _pendingCsvTagRows = null;
             IsCsvTagEditConfirmed = false;
-            await LoadLibraryAsync();
-            await LoadPlaylistsAsync();
-            await LoadUserMusicDataAsync();
-            await SearchInspectorTracksAsync();
+            try
+            {
+                var refreshed = await _libraryService.RefreshTracksFromFilesAsync(editedPaths);
+                CsvTagImportStatus = $"Applied {count:N0} CSV changes · refreshed {refreshed:N0} library records. Original files were backed up.";
+                await LoadLibraryAsync();
+                await LoadPlaylistsAsync();
+                await LoadUserMusicDataAsync();
+                await SearchInspectorTracksAsync();
+            }
+            catch (Exception refreshException)
+            {
+                CsvTagImportStatus = $"CSV tags were applied and backed up, but the library refresh failed: {refreshException.Message}";
+            }
         }
         catch (Exception exception)
         {
