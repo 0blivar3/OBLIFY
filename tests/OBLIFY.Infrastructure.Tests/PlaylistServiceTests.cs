@@ -123,7 +123,7 @@ public sealed class PlaylistServiceTests
                 "Latest migration model differs from runtime model: " +
                 string.Join("; ", differences.Select(operation => operation switch
                 {
-                    AlterColumnOperation column => $"AlterColumn {column.Table}.{column.Name} type={column.ColumnType} nullable={column.IsNullable} oldType={column.OldColumn.ColumnType} oldNullable={column.OldColumn.IsNullable}",
+                    AlterColumnOperation column => $"AlterColumn {column.Table}.{column.Name} type={column.ColumnType} nullable={column.IsNullable} generated={column["Sqlite:Autoincrement"]} default={column.DefaultValue ?? "<null>"} defaultSql={column.DefaultValueSql ?? "<null>"} oldType={column.OldColumn.ColumnType} oldNullable={column.OldColumn.IsNullable} oldGenerated={column.OldColumn["Sqlite:Autoincrement"]} oldDefault={column.OldColumn.DefaultValue ?? "<null>"} oldDefaultSql={column.OldColumn.DefaultValueSql ?? "<null>"} annotations={string.Join(",", column.GetAnnotations().Select(annotation => annotation.Name + "=" + annotation.Value))}",
                     CreateIndexOperation index => $"CreateIndex {index.Name} on {index.Table}({string.Join(",", index.Columns)}) unique={index.IsUnique}",
                     _ => operation.GetType().Name
                 })));
