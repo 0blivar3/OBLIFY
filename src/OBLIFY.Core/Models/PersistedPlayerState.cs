@@ -6,6 +6,7 @@ public sealed record PersistedPlayerState
     public int Id { get; init; } = 1;
     public string QueueTrackIdsJson { get; init; } = "[]";
     public Guid? CurrentTrackId { get; init; }
+    public int CurrentQueueIndex { get; init; } = -1;
     public long PositionMilliseconds { get; init; }
     public double VolumePercent { get; init; } = 100;
     public bool ShuffleEnabled { get; init; }
