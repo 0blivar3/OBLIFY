@@ -442,12 +442,14 @@
         <ScrollViewer MaxHeight="130">
           <ItemsControl ItemsSource="{Binding FavoriteTracks}">
             <ItemsControl.ItemTemplate><DataTemplate>
-              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
                 <StackPanel Spacing="1">
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="▶" Padding="6,2" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
+                <Button Grid.Column="1" Content="♥" Padding="6,2" ToolTip.Tip="Remove from Liked Songs"
+                        Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}" CommandParameter="{Binding}"/>
+                <Button Grid.Column="2" Content="▶" Padding="6,2" Command="{Binding $parent[Window].DataContext.PlayTrackCommand}" CommandParameter="{Binding}"/>
               </Grid>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
