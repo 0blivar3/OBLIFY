@@ -7,6 +7,8 @@ using OBLIFY.Core.Enums;
 
 namespace OBLIFY.App.ViewModels;
 
+public sealed record QueueTrackItem(int Index, Track Track, bool IsCurrent);
+
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly LibraryService _libraryService;
@@ -20,7 +22,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<LibraryFolder> LibraryFolders { get; } = [];
     public ObservableCollection<Playlist> Playlists { get; } = [];
     public ObservableCollection<Track> SelectedPlaylistTracks { get; } = [];
-    public ObservableCollection<Track> QueueTracks { get; } = [];
+    public ObservableCollection<QueueTrackItem> QueueTracks { get; } = [];
     private const int PageSize = 100;
     private int _totalTrackCount;
 
@@ -281,23 +283,20 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void MoveQueueTrackUp(Track? track) => MoveQueueTrack(track, -1);
+    private void MoveQueueTrackUp(QueueTrackItem? item) => MoveQueueTrack(item, -1);
 
     [RelayCommand]
-    private void MoveQueueTrackDown(Track? track) => MoveQueueTrack(track, 1);
+    private void MoveQueueTrackDown(QueueTrackItem? item) => MoveQueueTrack(item, 1);
 
-    private void MoveQueueTrack(Track? track, int offset)
+    private void MoveQueueTrack(QueueTrackItem? item, int offset)
     {
-        if (track is null) return;
-        var index = _playbackController.Queue.Tracks.ToList().FindIndex(item => item.Id == track.Id);
-        if (index < 0 || !_playbackController.MoveQueueItem(index, index + offset)) return;
+        if (item is null) return;
+        _playbackController.MoveQueueItem(item.Index, item.Index + offset);
     }
     [RelayCommand]
-    private async Task RemoveQueueTrackAsync(Track? track)
+    private async Task RemoveQueueTrackAsync(QueueTrackItem? item)
     {
-        if (track is null) return;
-        var index = _playbackController.Queue.Tracks.ToList().FindIndex(item => item.Id == track.Id);
-        if (index >= 0) await _playbackController.RemoveFromQueueAsync(index);
+        if (item is not null) await _playbackController.RemoveFromQueueAsync(item.Index);
     }
 
     [RelayCommand]
@@ -316,8 +315,8 @@ public partial class MainWindowViewModel : ObservableObject
     private void RefreshQueue()
     {
         QueueTracks.Clear();
-        foreach (var track in _playbackController.Queue.Tracks)
-            QueueTracks.Add(track);
+        for (var index = 0; index < _playbackController.Queue.Tracks.Count; index++)
+            QueueTracks.Add(new QueueTrackItem(index, _playbackController.Queue.Tracks[index], index == _playbackController.Queue.CurrentIndex));
     }
 
     [RelayCommand]
