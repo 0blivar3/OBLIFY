@@ -1,0 +1,109 @@
+using System.Security.Cryptography;
+using OBLIFY.Core.Models;
+
+namespace OBLIFY.Infrastructure.Library;
+
+public sealed record AudioTagChanges(
+    string? Title = null,
+    string? Artist = null,
+    string? Album = null,
+    string? AlbumArtist = null,
+    string? Genre = null,
+    uint? Year = null,
+    uint? TrackNumber = null);
+
+public sealed record AudioTagEditPreview(
+    string FilePath,
+    string? CurrentTitle,
+    string? NewTitle,
+    string? CurrentArtist,
+    string? NewArtist,
+    string? CurrentAlbum,
+    string? NewAlbum);
+
+/// <summary>
+/// Previews and explicitly applies tag edits. A byte-for-byte backup is created
+/// before the first write; preview operations never modify source files.
+/// </summary>
+public sealed class AudioTagEditor
+{
+    private readonly string _backupDirectory;
+
+    public AudioTagEditor(string? backupDirectory = null)
+    {
+        _backupDirectory = backupDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OBLIFY", "TagBackups");
+    }
+
+    public AudioTagEditPreview Preview(string filePath, AudioTagChanges changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var fullPath = Path.GetFullPath(filePath);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("The audio file no longer exists.", fullPath);
+
+        using var file = TagLib.File.Create(fullPath);
+        var tag = file.Tag;
+        return new AudioTagEditPreview(
+            fullPath,
+            tag.Title,
+            Normalize(changes.Title),
+            tag.FirstPerformer,
+            Normalize(changes.Artist),
+            tag.Album,
+            Normalize(changes.Album));
+    }
+
+    public async Task<string> ApplyAsync(
+        string filePath,
+        AudioTagChanges changes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var fullPath = Path.GetFullPath(filePath);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("The audio file no longer exists.", fullPath);
+
+        // Validate/read the file before creating a backup or opening it for mutation.
+        using (TagLib.File.Create(fullPath)) { }
+        Directory.CreateDirectory(_backupDirectory);
+        var pathHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(fullPath)));
+        var backupPath = Path.Combine(_backupDirectory, $"{pathHash}-{DateTime.UtcNow:yyyyMMddHHmmssfff}.bak");
+        await using (var source = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                         1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        await using (var backup = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                         1024 * 128, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            await source.CopyToAsync(backup, cancellationToken).ConfigureAwait(false);
+            await backup.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        try
+        {
+            using var file = TagLib.File.Create(fullPath);
+            var tag = file.Tag;
+            if (changes.Title is not null) tag.Title = changes.Title.Trim();
+            if (changes.Artist is not null) tag.Performers = [changes.Artist.Trim()];
+            if (changes.Album is not null) tag.Album = changes.Album.Trim();
+            if (changes.AlbumArtist is not null) tag.AlbumArtists = [changes.AlbumArtist.Trim()];
+            if (changes.Genre is not null) tag.Genres = [changes.Genre.Trim()];
+            if (changes.Year.HasValue) tag.Year = changes.Year.Value;
+            if (changes.TrackNumber.HasValue) tag.Track = changes.TrackNumber.Value;
+            file.Save();
+            return backupPath;
+        }
+        catch
+        {
+            // Restore the original bytes if TagLib fails after beginning a write.
+            await using var backup = new FileStream(backupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            await backup.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static string? Normalize(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
