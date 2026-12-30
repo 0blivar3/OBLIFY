@@ -337,7 +337,7 @@ public partial class MainWindowViewModel : ObservableObject
                 "OBLIFY", "Updates");
             var installerPath = await _updateService.DownloadInstallerAsync(
                 _availableUpdate, updateDirectory);
-            UpdateStatus = "Download verified. Starting the signed-by-checksum GitHub release installer…";
+            UpdateStatus = "Download verified. Starting the SHA-256-verified GitHub release installer…";
             _ = UpdateService.StartInstaller(installerPath);
             UpdateStatus = "Installer started. Follow its instructions to complete the update; your local library data is kept separately.";
         }
