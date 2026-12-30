@@ -586,7 +586,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            _isRefreshingAudioDevices = false;
+            IsRefreshingAudioDevices = false;
             AudioOutputStatus = $"Could not enumerate audio outputs: {exception.Message}";
         }
         finally
@@ -623,18 +623,18 @@ public partial class MainWindowViewModel : ObservableObject
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             var id = _playbackController.SelectedAudioOutputDeviceId;
-            _isRefreshingAudioDevices = true;
+            IsRefreshingAudioDevices = true;
             SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(item =>
                 string.Equals(item.Id, id ?? string.Empty, StringComparison.Ordinal)) ?? SystemDefaultAudioOutput;
-            _isRefreshingAudioDevices = false;
+            IsRefreshingAudioDevices = false;
         });
 
     private void OnAudioOutputRecovered(string message) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            _isRefreshingAudioDevices = true;
+            IsRefreshingAudioDevices = true;
             SelectedAudioOutputDevice = SystemDefaultAudioOutput;
-            _isRefreshingAudioDevices = false;
+            IsRefreshingAudioDevices = false;
             AudioOutputStatus = message;
         });
 
