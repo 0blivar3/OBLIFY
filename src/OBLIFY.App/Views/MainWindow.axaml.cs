@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using OBLIFY.App.ViewModels;
 
@@ -12,6 +13,25 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel viewModel)
             await viewModel.SetVolumeAsync((float)(e.NewValue / 100));
+    }
+
+
+    private void SeekSlider_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+            viewModel.IsSeeking = true;
+    }
+
+    private async void SeekSlider_PointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        await CommitSeekAsync(sender);
+
+    private async void SeekSlider_KeyUp(object? sender, KeyEventArgs e) =>
+        await CommitSeekAsync(sender);
+
+    private async Task CommitSeekAsync(object? sender)
+    {
+        if (sender is Slider slider && DataContext is MainWindowViewModel viewModel)
+            await viewModel.SeekToAsync(slider.Value);
     }
 
     private async void BrowseFolder_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
