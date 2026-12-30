@@ -127,7 +127,8 @@ public sealed class PlaylistServiceTests
                     CreateIndexOperation index => $"CreateIndex {index.Name} on {index.Table}({string.Join(",", index.Columns)}) unique={index.IsUnique}",
                     _ => operation.GetType().Name
                 })));
-            await db.Database.MigrateAsync("202612300006_DecoupleListeningHistory");
+            var beforeSnapshotMigration = migrationsAssembly.Migrations.Keys.ElementAt(migrationsAssembly.Migrations.Count - 2);
+            await db.Database.MigrateAsync(beforeSnapshotMigration);
         }
 
         var track = CreateTrack("Migrated track");
