@@ -736,12 +736,12 @@
                         IsEnabled="{Binding !IsCheckingForUpdates}" VerticalAlignment="Center"/>
               </Grid>
               <TextBlock Text="{Binding UpdateStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
-              <Button Content="{Binding LatestUpdateVersion, StringFormat=Download and install {0}}"
+              <Button Content="{Binding LatestUpdateVersion, StringFormat=Restart and update to {0}}"
                       Command="{Binding DownloadAndInstallUpdateCommand}"
                       IsVisible="{Binding HasUpdateAvailable}"
                       IsEnabled="{Binding !IsDownloadingUpdate}"
                       HorizontalAlignment="Left" Padding="16,9"/>
-              <TextBlock Text="Updates are downloaded only from the official OBLIFY GitHub releases. The installer is checked against its published SHA-256 checksum before it is launched. Your library and settings remain in Local AppData."
+              <TextBlock Text="Updates are downloaded from official OBLIFY GitHub releases and verified with SHA-256. OBLIFY then closes, safely replaces its application files and restarts automatically — no uninstall or setup wizard. Your library, playlists, history and settings stay untouched."
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
