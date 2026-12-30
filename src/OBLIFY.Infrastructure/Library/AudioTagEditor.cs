@@ -55,6 +55,63 @@ public sealed class AudioTagEditor
             Normalize(changes.Album));
     }
 
+    public IReadOnlyList<AudioTagEditPreview> PreviewBatch(
+        IEnumerable<string> filePaths, AudioTagChanges changes)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        return filePaths.Select(path => Preview(path, changes)).ToArray();
+    }
+
+    public async Task<IReadOnlyList<string>> ApplyBatchAsync(
+        IEnumerable<string> filePaths,
+        AudioTagChanges changes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        var paths = filePaths.Select(Path.GetFullPath)
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .ToArray();
+        if (paths.Length == 0)
+            return [];
+
+        var backups = new List<(string Path, string BackupPath)>();
+        try
+        {
+            foreach (var path in paths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var backupPath = await ApplyAsync(path, changes, cancellationToken).ConfigureAwait(false);
+                backups.Add((path, backupPath));
+            }
+
+            return backups.Select(item => item.BackupPath).ToArray();
+        }
+        catch (Exception batchException)
+        {
+            // A batch is all-or-rollback: restore every file already modified,
+            // even if the original cancellation token has been cancelled.
+            Exception? rollbackException = null;
+            foreach (var item in backups.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    await using var backup = new FileStream(item.BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    await using var destination = new FileStream(item.Path, FileMode.Create, FileAccess.Write, FileShare.None);
+                    await backup.CopyToAsync(destination, CancellationToken.None).ConfigureAwait(false);
+                    await destination.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    rollbackException ??= exception;
+                }
+            }
+
+            if (rollbackException is not null)
+                throw new IOException("Batch tag editing failed and at least one file could not be restored from its backup.", new AggregateException(batchException, rollbackException));
+            throw;
+        }
+    }
+
     public async Task<string> ApplyAsync(
         string filePath,
         AudioTagChanges changes,
