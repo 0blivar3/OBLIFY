@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using OBLIFY.App.Services;
 using OBLIFY.Core.Models;
 using OBLIFY.Core.Enums;
+using OBLIFY.Infrastructure.Library;
 
 namespace OBLIFY.App.ViewModels;
 
@@ -18,6 +19,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly WrappedExportService _wrappedExportService;
     private readonly DatabaseBackupService _databaseBackupService;
     private readonly OBLIFY.Infrastructure.Library.AudioFileInspector _audioFileInspector;
+    private readonly AudioLibraryAuditService _audioLibraryAuditService;
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
@@ -101,6 +103,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _inspectorSearchStatus = "Search the full library by title, artist or album.";
     [ObservableProperty] private bool _isSearchingInspectorTracks;
     public ObservableCollection<Track> InspectorTracks { get; } = [];
+    public ObservableCollection<LibraryAuditIssue> LibraryAuditIssues { get; } = [];
+    [ObservableProperty] private bool _isLibraryToolsSection;
+    [ObservableProperty] private bool _isAuditingLibrary;
+    [ObservableProperty] private string _libraryAuditStatus = "Run an on-demand audit to find duplicates, missing files and incomplete tags.";
     [ObservableProperty] private AudioFileInspection? _audioInspection;
     [ObservableProperty] private bool _isInspectingAudio;
     [ObservableProperty] private string _audioInspectorStatus = "Choose a track to inspect its file properties.";
@@ -127,7 +133,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService, WrappedExportService wrappedExportService, DatabaseBackupService databaseBackupService, OBLIFY.Infrastructure.Library.AudioFileInspector audioFileInspector, AudioLibraryAuditService audioLibraryAuditService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
@@ -136,6 +142,7 @@ public partial class MainWindowViewModel : ObservableObject
         _wrappedExportService = wrappedExportService;
         _databaseBackupService = databaseBackupService;
         _audioFileInspector = audioFileInspector;
+        _audioLibraryAuditService = audioLibraryAuditService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -222,6 +229,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsHistorySection = value == "Listening History";
         IsMusicCalendarSection = value == "Music Calendar";
         IsAudioInspectorSection = value == "Audio Inspector";
+        IsLibraryToolsSection = value == "Library Tools";
         if (IsMusicCalendarSection) _ = LoadMusicCalendarAsync();
         IsStatisticsSection = value == "Statistics";
         IsWrappedSection = value == "OBLIFY Wrapped";
@@ -310,6 +318,34 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (loadVersion == Volatile.Read(ref _calendarLoadVersion))
                 CalendarStatus = $"Could not load Music Calendar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RunLibraryAuditAsync()
+    {
+        if (IsAuditingLibrary) return;
+        IsAuditingLibrary = true;
+        LibraryAuditIssues.Clear();
+        LibraryAuditStatus = "Checking file availability, tags and exact file hashes…";
+        try
+        {
+            var tracks = await _libraryService.GetTracksForQueueAsync(string.Empty);
+            var progress = new Progress<(int Completed, int Total, string CurrentFile)>(value =>
+                LibraryAuditStatus = $"Auditing {value.Completed:N0}/{value.Total:N0} · {value.CurrentFile}");
+            var result = await _audioLibraryAuditService.AuditAsync(tracks, progress);
+            foreach (var issue in result.Issues)
+                LibraryAuditIssues.Add(issue);
+            LibraryAuditStatus = $"{result.CheckedFiles:N0} files checked · {result.UnavailableFiles:N0} unavailable · " +
+                                 $"{result.DuplicateGroups:N0} exact duplicate groups · {result.MetadataIssues:N0} metadata issues.";
+        }
+        catch (Exception exception)
+        {
+            LibraryAuditStatus = $"Library audit failed: {exception.Message}";
+        }
+        finally
+        {
+            IsAuditingLibrary = false;
         }
     }
 
