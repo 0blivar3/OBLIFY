@@ -1660,11 +1660,7 @@ public partial class MainWindowViewModel : ObservableObject
         LocalizationService.Instance.SetLanguage(value);
 
     private void OnPlaybackTimingChanged() =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            RefreshPlaybackTiming();
-            UpdateDiscordPresence();
-        });
+        Avalonia.Threading.Dispatcher.UIThread.Post(RefreshPlaybackTiming);
 
     private void RefreshPlaybackTiming()
     {
@@ -1693,6 +1689,7 @@ public partial class MainWindowViewModel : ObservableObject
         await _playbackController.SeekAsync(target);
         IsSeeking = false;
         RefreshPlaybackTiming();
+        UpdateDiscordPresence();
     }
 
     private void UpdateDiscordPresence() => _discordPresenceService.Update(
