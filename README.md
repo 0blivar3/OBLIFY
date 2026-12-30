@@ -1,7 +1,5 @@
 # OBLIFY
 
-**Your Music. Your World.**
-
 OBLIFY is a local-first desktop music player focused on high-quality playback, personal library management and private listening analytics. It is not a streaming service: your audio files remain on your device.
 
 ## Current status
