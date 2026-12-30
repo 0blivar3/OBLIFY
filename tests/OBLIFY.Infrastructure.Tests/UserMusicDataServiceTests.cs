@@ -82,14 +82,16 @@ public sealed class UserMusicDataServiceTests
             var backupPath = await service.CreateBackupAsync(backupDirectory);
 
             Assert.True(File.Exists(backupPath));
-            await using var backup = new SqliteConnection(
-                new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly }.ToString());
-            await backup.OpenAsync();
-            await using var command = backup.CreateCommand();
-            command.CommandText = "SELECT COUNT(*) FROM \"Tracks\";";
-            Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
-            command.CommandText = "PRAGMA integrity_check;";
-            Assert.Equal("ok", await command.ExecuteScalarAsync());
+            await using (var backup = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly }.ToString()))
+            {
+                await backup.OpenAsync();
+                await using var command = backup.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM \"Tracks\";";
+                Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
+                command.CommandText = "PRAGMA integrity_check;";
+                Assert.Equal("ok", await command.ExecuteScalarAsync());
+            }
         }
         finally
         {
