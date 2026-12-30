@@ -14,6 +14,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly LibraryService _libraryService;
     private readonly PlaybackController _playbackController;
     private readonly PlaylistService _playlistService;
+    private readonly UserMusicDataService _userMusicDataService;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
 
@@ -23,6 +24,9 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<Playlist> Playlists { get; } = [];
     public ObservableCollection<Track> SelectedPlaylistTracks { get; } = [];
     public ObservableCollection<QueueTrackItem> QueueTracks { get; } = [];
+    public ObservableCollection<Track> FavoriteTracks { get; } = [];
+    public ObservableCollection<ListeningHistoryEntry> ListeningHistory { get; } = [];
+    private readonly HashSet<Guid> _favoriteTrackIds = [];
     private const int PageSize = 100;
     private int _totalTrackCount;
 
@@ -49,11 +53,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isShuffleEnabled;
     [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService, UserMusicDataService userMusicDataService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
         _playlistService = playlistService;
+        _userMusicDataService = userMusicDataService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
@@ -65,6 +70,7 @@ public partial class MainWindowViewModel : ObservableObject
         await LoadLibraryAsync();
         await LoadLibraryFoldersAsync();
         await LoadPlaylistsAsync();
+        await LoadUserMusicDataAsync();
         RefreshQueue();
     }
 
