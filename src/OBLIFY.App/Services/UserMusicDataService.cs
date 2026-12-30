@@ -455,7 +455,8 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
 
         // Treat input as plain text, not FTS query syntax. Prefix matching keeps
         // the previous forgiving search experience while avoiding MATCH operators.
-        var tokens = System.Text.RegularExpressions.Regex.Matches(value, @"[\\p{L}\\p{N}_]+")
+        var tokens = System.Text.RegularExpressions.Regex.Matches(value, @"[\p{L}\p{N}_]+")
+            .Cast<System.Text.RegularExpressions.Match>()
             .Select(match => match.Value)
             .Where(token => token.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
