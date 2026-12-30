@@ -31,7 +31,7 @@ public sealed partial class PreserveFavoritesAndPlaylists
     
             modelBuilder.Entity("OBLIFY.Core.Models.PersistedPlayerState", b =>
             {
-                b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                b.Property<int>("Id").ValueGeneratedNever().HasColumnType("INTEGER");
                 b.Property<Guid?>("CurrentTrackId").HasColumnType("TEXT");
                 b.Property<int>("CurrentQueueIndex").HasColumnType("INTEGER");
                 b.Property<double>("VolumePercent").HasColumnType("REAL");
