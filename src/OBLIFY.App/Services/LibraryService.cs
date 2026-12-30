@@ -172,11 +172,83 @@ public sealed class LibraryService(
         // Keep the scan timestamp for incremental-sync and stale-file detection.
         db.Entry(folder).Property(item => item.LastScannedUtc).CurrentValue = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        var relinked = await RelinkUnambiguousReferencesAsync(db, scannedTracks, cancellationToken);
         logger.LogInformation(
-            "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Failed} skipped.",
-            normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, scanResult.Failed);
+            "Scanned {Folder}: {Discovered} audio files discovered, {Added} added, {Updated} updated, {Relinked} saved references restored, {Failed} skipped.",
+            normalizedPath, scanResult.DiscoveredPaths.Count, added, updated, relinked, scanResult.Failed);
 
         return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, scanResult.Failed, removed, scanResult.IsComplete);
+    }
+
+    private static async Task<int> RelinkUnambiguousReferencesAsync(
+        OblifyDbContext db,
+        IReadOnlyCollection<Track> scannedTracks,
+        CancellationToken cancellationToken)
+    {
+        var relinked = 0;
+        foreach (var scanned in scannedTracks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Metadata is the only durable identity available in older saved rows.
+            // Re-link only when this exact metadata tuple identifies one library file;
+            // ambiguous duplicates are deliberately left untouched.
+            var candidates = await db.Tracks.AsNoTracking()
+                .Where(track => track.Title == scanned.Title &&
+                    track.Artist == scanned.Artist &&
+                    track.Album == scanned.Album &&
+                    track.Genre == scanned.Genre)
+                .Select(track => track.Id)
+                .Take(2)
+                .ToListAsync(cancellationToken);
+            if (candidates.Count != 1 || candidates[0] != scanned.Id)
+                continue;
+
+            var orphanFavorites = await db.TrackFavorites
+                .Where(favorite => favorite.TrackTitle == scanned.Title &&
+                    favorite.TrackArtist == scanned.Artist &&
+                    favorite.TrackAlbum == scanned.Album &&
+                    favorite.TrackGenre == scanned.Genre &&
+                    !db.Tracks.Any(track => track.Id == favorite.TrackId))
+                .Select(favorite => favorite.TrackId)
+                .Take(2)
+                .ToListAsync(cancellationToken);
+
+            // A favorite is a set keyed by TrackId. Do not overwrite an already
+            // favorited current track or collapse multiple ambiguous orphan rows.
+            if (orphanFavorites.Count == 1 &&
+                !await db.TrackFavorites.AnyAsync(favorite => favorite.TrackId == scanned.Id, cancellationToken))
+            {
+                var oldId = orphanFavorites[0];
+                relinked += await db.TrackFavorites
+                    .Where(favorite => favorite.TrackId == oldId)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(favorite => favorite.TrackId, scanned.Id), cancellationToken);
+            }
+
+            var orphanPlaylistEntries = await db.PlaylistTracks
+                .Where(entry => entry.TrackTitle == scanned.Title &&
+                    entry.TrackArtist == scanned.Artist &&
+                    entry.TrackAlbum == scanned.Album &&
+                    entry.TrackGenre == scanned.Genre &&
+                    !db.Tracks.Any(track => track.Id == entry.TrackId))
+                .Select(entry => new { entry.PlaylistId, entry.TrackId })
+                .ToListAsync(cancellationToken);
+
+            foreach (var orphan in orphanPlaylistEntries)
+            {
+                var alreadyPresent = await db.PlaylistTracks.AnyAsync(entry =>
+                    entry.PlaylistId == orphan.PlaylistId && entry.TrackId == scanned.Id, cancellationToken);
+                if (alreadyPresent) continue;
+
+                relinked += await db.PlaylistTracks
+                    .Where(entry => entry.PlaylistId == orphan.PlaylistId && entry.TrackId == orphan.TrackId)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(entry => entry.TrackId, scanned.Id), cancellationToken);
+            }
+        }
+
+        return relinked;
     }
 
     private static bool IsPathInsideFolder(string filePath, string folderPath)
