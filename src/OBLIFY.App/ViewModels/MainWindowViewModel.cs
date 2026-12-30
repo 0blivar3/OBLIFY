@@ -14,6 +14,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
+    public ObservableCollection<LibraryFolder> LibraryFolders { get; } = [];
+
+    [ObservableProperty] private LibraryFolder? _selectedLibraryFolder;
 
     [ObservableProperty] private string _currentSection = "Your Library";
     [ObservableProperty] private bool _isRightPanelOpen = true;
@@ -32,7 +35,13 @@ public partial class MainWindowViewModel : ObservableObject
         _playbackController = playbackController;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
-        _ = LoadLibraryAsync();
+        _ = InitializeLibraryAsync();
+    }
+
+    private async Task InitializeLibraryAsync()
+    {
+        await LoadLibraryAsync();
+        await LoadLibraryFoldersAsync();
     }
 
     [RelayCommand]
@@ -64,6 +73,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             var result = await _libraryService.ScanFolderAsync(FolderPath, progress, _scanCancellation.Token);
             await LoadLibraryAsync();
+            await LoadLibraryFoldersAsync();
             LibraryStatus = $"Found {result.Discovered} tracks · {result.Added} added · {result.Updated} updated · {result.Failed} skipped";
             ScanProgressText = string.Empty;
         }
@@ -82,6 +92,22 @@ public partial class MainWindowViewModel : ObservableObject
             _scanCancellation?.Dispose();
             _scanCancellation = null;
             IsScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveLibraryFolderAsync(LibraryFolder? folder)
+    {
+        if (folder is null) return;
+        try
+        {
+            await _libraryService.RemoveFolderAsync(folder.Id);
+            await LoadLibraryFoldersAsync();
+            LibraryStatus = $"Removed source folder: {folder.DisplayName}. Existing tracks were kept.";
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not remove source folder: {exception.Message}";
         }
     }
 
@@ -147,6 +173,21 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     partial void OnSearchTextChanged(string value) => RefreshFilteredTracks();
+
+    private async Task LoadLibraryFoldersAsync()
+    {
+        try
+        {
+            var folders = await _libraryService.GetFoldersAsync();
+            LibraryFolders.Clear();
+            foreach (var folder in folders)
+                LibraryFolders.Add(folder);
+        }
+        catch (Exception exception)
+        {
+            LibraryStatus = $"Could not load library folders: {exception.Message}";
+        }
+    }
 
     private async Task LoadLibraryAsync()
     {
