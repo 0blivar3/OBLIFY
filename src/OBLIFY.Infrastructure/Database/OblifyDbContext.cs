@@ -9,6 +9,9 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
     public DbSet<LibraryFolder> LibraryFolders => Set<LibraryFolder>();
     public DbSet<Playlist> Playlists => Set<Playlist>();
     public DbSet<PlaylistTrack> PlaylistTracks => Set<PlaylistTrack>();
+    public DbSet<ListeningHistoryEntry> ListeningHistory => Set<ListeningHistoryEntry>();
+    public DbSet<TrackFavorite> TrackFavorites => Set<TrackFavorite>();
+    public DbSet<PersistedPlayerState> PlayerStates => Set<PersistedPlayerState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,5 +42,19 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
         playlistTrack.HasOne(x => x.Track).WithMany()
             .HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+
+        var history = modelBuilder.Entity<ListeningHistoryEntry>();
+        history.HasKey(x => x.Id);
+        history.HasIndex(x => x.PlayedAtUtc);
+        history.HasIndex(x => new { x.TrackId, x.PlayedAtUtc });
+        history.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+
+        var favorite = modelBuilder.Entity<TrackFavorite>();
+        favorite.HasKey(x => x.TrackId);
+        favorite.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
+
+        var playerState = modelBuilder.Entity<PersistedPlayerState>();
+        playerState.HasKey(x => x.Id);
+        playerState.Property(x => x.QueueTrackIdsJson).IsRequired();
     }
 }
