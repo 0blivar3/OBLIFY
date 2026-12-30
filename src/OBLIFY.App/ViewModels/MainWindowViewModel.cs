@@ -416,16 +416,15 @@ public partial class MainWindowViewModel : ObservableObject
             if (from is not null && localDate < from.Value) return false;
             if (to is not null && localDate > to.Value) return false;
             if (query.Length == 0) return true;
-            var track = entry.Track;
-            return track is not null &&
-                (track.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                 track.Artist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                 track.Album.Contains(query, StringComparison.OrdinalIgnoreCase));
+            return entry.DisplayTitle.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                entry.DisplayArtist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                entry.DisplayAlbum.Contains(query, StringComparison.OrdinalIgnoreCase);
         }).ToList();
 
         foreach (var entry in filtered) FilteredListeningHistory.Add(entry);
         var totalTime = TimeSpan.FromMilliseconds(filtered.Sum(x => Math.Max(0, x.ListenedMilliseconds)));
-        var uniqueTracks = filtered.Where(x => x.Track is not null).Select(x => x.TrackId).Distinct().Count();
+        var uniqueTracks = filtered.Select(x => x.TrackId?.ToString() ??
+            $"{x.TrackTitle}|{x.TrackArtist}|{x.TrackAlbum}").Distinct(StringComparer.OrdinalIgnoreCase).Count();
         HistorySummary = $"{filtered.Count:N0} plays  ·  {uniqueTracks:N0} unique tracks  ·  {FormatListeningTime(totalTime)} listened";
         if (string.IsNullOrEmpty(HistoryStatus))
             HistoryStatus = ListeningHistory.Count == 0 ? "Your listening history will appear here after you play music." :
