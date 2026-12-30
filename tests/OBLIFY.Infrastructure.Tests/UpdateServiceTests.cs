@@ -92,7 +92,7 @@ public sealed class UpdateServiceTests
         try
         {
             await Assert.ThrowsAsync<InvalidDataException>(() => service.DownloadInstallerAsync(update, directory));
-            Assert.Empty(Directory.Exists(directory) ? Directory.GetFiles(directory) : []);
+            Assert.Empty(Directory.Exists(directory) ? Directory.GetFiles(directory) : Array.Empty<string>());
         }
         finally
         {
