@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
     private WrappedSnapshot? _currentWrappedSnapshot;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
+    private bool _isRefreshingAudioDevices;
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
@@ -29,6 +30,8 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<QueueTrackItem> QueueTracks { get; } = [];
     public ObservableCollection<Track> FavoriteTracks { get; } = [];
     public ObservableCollection<ListeningHistoryEntry> ListeningHistory { get; } = [];
+    public ObservableCollection<AudioOutputDeviceInfo> AudioOutputDevices { get; } = [];
+    public AudioOutputDeviceInfo SystemDefaultAudioOutput { get; } = new(string.Empty, "System default");
     public ObservableCollection<ListeningHistoryEntry> FilteredListeningHistory { get; } = [];
     public ObservableCollection<DailyListeningStat> DailyActivity { get; } = [];
     public ObservableCollection<TrackListeningStat> TopTracks { get; } = [];
@@ -57,6 +60,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isRestoringBackup;
     [ObservableProperty] private bool _isRestoreConfirmed;
     [ObservableProperty] private string _backupStatus = "Your listening data is stored locally on this device.";
+    [ObservableProperty] private AudioOutputDeviceInfo? _selectedAudioOutputDevice;
+    [ObservableProperty] private bool _isRefreshingAudioDevices;
+    [ObservableProperty] private string _audioOutputStatus = "Using the system default audio output.";
     [ObservableProperty] private bool _isMonthlyWrapped = true;
     [ObservableProperty] private int _wrappedPeriodOffset;
     [ObservableProperty] private bool _canGoToNextWrappedPeriod;
@@ -114,6 +120,8 @@ public partial class MainWindowViewModel : ObservableObject
         _playbackController.PlaybackError += OnPlaybackError;
         _playbackController.QueueChanged += OnQueueChanged;
         _playbackController.ListeningHistoryChanged += OnListeningHistoryChanged;
+        _playbackController.AudioOutputRecovered += OnAudioOutputRecovered;
+        _playbackController.AudioOutputDeviceChanged += OnAudioOutputDeviceChanged;
         _ = InitializeLibraryAsync();
     }
 
@@ -125,6 +133,7 @@ public partial class MainWindowViewModel : ObservableObject
         await LoadUserMusicDataAsync();
         await LoadStatisticsAsync();
         await RestorePlayerStateAsync();
+        await RefreshAudioOutputDevicesAsync();
         RefreshQueue();
     }
 
@@ -550,6 +559,84 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private async Task RefreshListeningHistoryAsync() => await LoadUserMusicDataAsync();
+
+
+    [RelayCommand]
+    private async Task RefreshAudioOutputDevicesAsync()
+    {
+        if (IsRefreshingAudioDevices) return;
+        IsRefreshingAudioDevices = true;
+        try
+        {
+            var devices = _playbackController.GetAudioOutputDevices();
+            AudioOutputDevices.Clear();
+            AudioOutputDevices.Add(SystemDefaultAudioOutput);
+            foreach (var device in devices)
+                AudioOutputDevices.Add(device);
+
+            var selectedId = _playbackController.SelectedAudioOutputDeviceId;
+            _isRefreshingAudioDevices = true;
+            SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(item =>
+                string.Equals(item.Id, selectedId ?? string.Empty, StringComparison.Ordinal)) ?? SystemDefaultAudioOutput;
+            _isRefreshingAudioDevices = false;
+
+            AudioOutputStatus = devices.Count == 0
+                ? "The audio backend did not expose a device list. System default output remains available."
+                : $"{devices.Count} audio output device(s) available.";
+        }
+        catch (Exception exception)
+        {
+            _isRefreshingAudioDevices = false;
+            AudioOutputStatus = $"Could not enumerate audio outputs: {exception.Message}";
+        }
+        finally
+        {
+            IsRefreshingAudioDevices = false;
+        }
+    }
+
+    partial void OnSelectedAudioOutputDeviceChanged(AudioOutputDeviceInfo? value)
+    {
+        if (_isRefreshingAudioDevices || value is null)
+            return;
+        _ = ApplyAudioOutputDeviceAsync(value);
+    }
+
+    private async Task ApplyAudioOutputDeviceAsync(AudioOutputDeviceInfo device)
+    {
+        try
+        {
+            var selectedId = string.IsNullOrWhiteSpace(device.Id) ? null : device.Id;
+            var applied = await _playbackController.SetAudioOutputDeviceAsync(selectedId);
+            AudioOutputStatus = applied
+                ? (selectedId is null ? "Using the system default audio output." : $"Audio output: {device.Name}")
+                : "That audio device is no longer available. Refresh the device list and try again.";
+        }
+        catch (Exception exception)
+        {
+            AudioOutputStatus = $"Could not change audio output: {exception.Message}";
+            await RefreshAudioOutputDevicesAsync();
+        }
+    }
+
+    private void OnAudioOutputDeviceChanged() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            var id = _playbackController.SelectedAudioOutputDeviceId;
+            _isRefreshingAudioDevices = true;
+            SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(item =>
+                string.Equals(item.Id, id ?? string.Empty, StringComparison.Ordinal)) ?? SystemDefaultAudioOutput;
+            _isRefreshingAudioDevices = false;
+        });
+
+    private void OnAudioOutputRecovered(string message) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _isRefreshingAudioDevices = true;
+            SelectedAudioOutputDevice = SystemDefaultAudioOutput;
+            _isRefreshingAudioDevices = false;
+            AudioOutputStatus = message;
+        });
 
     [RelayCommand]
     private async Task CreateDatabaseBackupAsync()
