@@ -218,14 +218,18 @@ try {
     }
 
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
-    Copy-Item -Path (Join-Path $InstallDirectory '*') -Destination $backup -Recurse -Force
+    Get-ChildItem -LiteralPath $InstallDirectory -Force |
+        Copy-Item -Destination $backup -Recurse -Force
     $backupReady = $true
 
     try {
+        Get-ChildItem -LiteralPath $InstallDirectory -Force |
+            Remove-Item -Recurse -Force
         Copy-Item -Path (Join-Path $stage '*') -Destination $InstallDirectory -Recurse -Force
     }
     catch {
-        Copy-Item -Path (Join-Path $backup '*') -Destination $InstallDirectory -Recurse -Force
+        Get-ChildItem -LiteralPath $backup -Force |
+            Copy-Item -Destination $InstallDirectory -Recurse -Force
         throw
     }
 
@@ -236,7 +240,8 @@ try {
 }
 catch {
     if ($backupReady -and (Test-Path -LiteralPath $backup)) {
-        Copy-Item -Path (Join-Path $backup '*') -Destination $InstallDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath $backup -Force -ErrorAction SilentlyContinue |
+            Copy-Item -Destination $InstallDirectory -Recurse -Force -ErrorAction SilentlyContinue
     }
     Add-Content -LiteralPath $log -Value ('Update failed: ' + $_.Exception.Message)
     try {
