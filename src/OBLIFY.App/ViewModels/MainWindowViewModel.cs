@@ -10,12 +10,16 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly LibraryService _libraryService;
     private readonly PlaybackController _playbackController;
+    private readonly PlaylistService _playlistService;
     private CancellationTokenSource? _scanCancellation;
     private int _libraryLoadVersion;
 
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
     public ObservableCollection<LibraryFolder> LibraryFolders { get; } = [];
+    public ObservableCollection<Playlist> Playlists { get; } = [];
+    public ObservableCollection<Track> SelectedPlaylistTracks { get; } = [];
+    public ObservableCollection<Track> QueueTracks { get; } = [];
     private const int PageSize = 100;
     private int _totalTrackCount;
 
@@ -25,6 +29,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _canGoToNextPage;
 
     [ObservableProperty] private LibraryFolder? _selectedLibraryFolder;
+    [ObservableProperty] private Playlist? _selectedPlaylist;
+    [ObservableProperty] private string _newPlaylistName = string.Empty;
+    [ObservableProperty] private string _playlistStatus = "Create a playlist to organize your music.";
 
     [ObservableProperty] private string _currentSection = "Your Library";
     [ObservableProperty] private bool _isRightPanelOpen = true;
@@ -37,12 +44,14 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _volumePercent = 100;
 
-    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController)
+    public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService)
     {
         _libraryService = libraryService;
         _playbackController = playbackController;
+        _playlistService = playlistService;
         _playbackController.CurrentTrackChanged += OnPlaybackCurrentTrackChanged;
         _playbackController.PlaybackError += OnPlaybackError;
+        _playbackController.QueueChanged += OnQueueChanged;
         _ = InitializeLibraryAsync();
     }
 
@@ -50,6 +59,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         await LoadLibraryAsync();
         await LoadLibraryFoldersAsync();
+        await LoadPlaylistsAsync();
+        RefreshQueue();
     }
 
     [RelayCommand]
@@ -121,6 +132,128 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void CancelScan() => _scanCancellation?.Cancel();
+
+    [RelayCommand]
+    private async Task CreatePlaylistAsync()
+    {
+        try
+        {
+            var playlist = await _playlistService.CreatePlaylistAsync(NewPlaylistName);
+            NewPlaylistName = string.Empty;
+            await LoadPlaylistsAsync();
+            await SelectPlaylistAsync(playlist.Id);
+            PlaylistStatus = $"Created playlist: {playlist.Name}";
+        }
+        catch (Exception exception)
+        {
+            PlaylistStatus = $"Could not create playlist: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task SelectPlaylistAsync(Guid playlistId)
+    {
+        try
+        {
+            var playlist = await _playlistService.GetPlaylistAsync(playlistId);
+            SelectedPlaylist = playlist;
+            SelectedPlaylistTracks.Clear();
+            if (playlist is not null)
+                foreach (var entry in playlist.Entries.OrderBy(entry => entry.Position))
+                    if (entry.Track is not null) SelectedPlaylistTracks.Add(entry.Track);
+            PlaylistStatus = playlist is null
+                ? "Playlist not found."
+                : $"{playlist.Name} · {SelectedPlaylistTracks.Count} tracks";
+        }
+        catch (Exception exception)
+        {
+            PlaylistStatus = $"Could not load playlist: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddPageToPlaylistAsync()
+    {
+        if (SelectedPlaylist is null || Tracks.Count == 0) return;
+        try
+        {
+            var added = await _playlistService.AddTracksAsync(SelectedPlaylist.Id, Tracks.Select(track => track.Id));
+            await SelectPlaylistAsync(SelectedPlaylist.Id);
+            await LoadPlaylistsAsync();
+            PlaylistStatus = $"Added {added} tracks to {SelectedPlaylist.Name}.";
+        }
+        catch (Exception exception)
+        {
+            PlaylistStatus = $"Could not add tracks: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemovePlaylistTrackAsync(Track? track)
+    {
+        if (SelectedPlaylist is null || track is null) return;
+        await _playlistService.RemoveTrackAsync(SelectedPlaylist.Id, track.Id);
+        await SelectPlaylistAsync(SelectedPlaylist.Id);
+        await LoadPlaylistsAsync();
+    }
+
+    [RelayCommand]
+    private async Task DeletePlaylistAsync(Playlist? playlist)
+    {
+        if (playlist is null) return;
+        await _playlistService.DeletePlaylistAsync(playlist.Id);
+        if (SelectedPlaylist?.Id == playlist.Id)
+        {
+            SelectedPlaylist = null;
+            SelectedPlaylistTracks.Clear();
+        }
+        await LoadPlaylistsAsync();
+        PlaylistStatus = $"Deleted playlist: {playlist.Name}";
+    }
+
+    [RelayCommand]
+    private async Task PlaySelectedPlaylistAsync()
+    {
+        if (SelectedPlaylistTracks.Count == 0) return;
+        await _playbackController.PlayQueueAsync(SelectedPlaylistTracks);
+        IsPlaying = true;
+    }
+
+    [RelayCommand]
+    private void AddToQueue(Track? track)
+    {
+        if (track is null) return;
+        _playbackController.Enqueue(track);
+        PlaylistStatus = $"Added to queue: {track.Title}";
+    }
+
+    [RelayCommand]
+    private async Task RemoveQueueTrackAsync(Track? track)
+    {
+        if (track is null) return;
+        var index = _playbackController.Queue.Tracks.ToList().FindIndex(item => item.Id == track.Id);
+        if (index >= 0) await _playbackController.RemoveFromQueueAsync(index);
+    }
+
+    [RelayCommand]
+    private async Task ClearQueueAsync() => await _playbackController.ClearQueueAsync();
+
+    private async Task LoadPlaylistsAsync()
+    {
+        var playlists = await _playlistService.GetPlaylistsAsync();
+        Playlists.Clear();
+        foreach (var playlist in playlists) Playlists.Add(playlist);
+    }
+
+    private void OnQueueChanged() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(RefreshQueue);
+
+    private void RefreshQueue()
+    {
+        QueueTracks.Clear();
+        foreach (var track in _playbackController.Queue.Tracks)
+            QueueTracks.Add(track);
+    }
 
     [RelayCommand]
     private async Task PlayTrackAsync(Track? track)
