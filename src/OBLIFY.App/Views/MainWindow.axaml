@@ -303,11 +303,18 @@
               <TextBlock Text="BATCH TAG EDITOR" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
               <TextBlock Text="Changes apply to all tracks currently shown in the search results. Leave a field blank to keep its existing value."
                          FontSize="11" Foreground="#A7A7A7" TextWrapping="Wrap"/>
-              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
                 <TextBox Text="{Binding BatchTagTitle}" Watermark="New title"/>
                 <TextBox Grid.Column="1" Text="{Binding BatchTagArtist}" Watermark="New artist"/>
                 <TextBox Grid.Column="2" Text="{Binding BatchTagAlbum}" Watermark="New album"/>
+                <TextBox Grid.Row="1" Text="{Binding BatchTagAlbumArtist}" Watermark="Album artist"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BatchTagGenre}" Watermark="Genre"/>
+                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BatchTagComposer}" Watermark="Composer"/>
+                <TextBox Grid.Row="2" Text="{Binding BatchTagYear}" Watermark="Year"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BatchTagTrackNumber}" Watermark="Track number"/>
+                <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BatchTagDiscNumber}" Watermark="Disc number"/>
               </Grid>
+              <TextBox Text="{Binding BatchTagBpm}" Watermark="BPM (optional)"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="Preview changes" Command="{Binding PreviewBatchTagEditsCommand}"
                         IsEnabled="{Binding !IsPreviewingTagEdits}"/>
@@ -327,11 +334,37 @@
                     <TextBlock Text="{Binding NewArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding CurrentAlbum}" FontSize="11" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding NewAlbum}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewAlbumArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewGenre}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewComposer}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewYear}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewTrackNumber}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewDiscNumber}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NewBpm}" FontSize="11" Foreground="{DynamicResource OblifyAccent}" TextWrapping="Wrap"/>
                   </StackPanel>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Text="A byte-for-byte backup is saved before each file is changed. If any file in the batch fails, OBLIFY attempts to restore all earlier files in that batch."
                          FontSize="10" Foreground="#888888" TextWrapping="Wrap"/>
+              <Separator/>
+              <TextBlock Text="PER-FILE CSV IMPORT" FontSize="11" FontWeight="Bold" Foreground="#888888"/>
+              <Button Content="Import tag changes from CSV…" Click="ImportTagCsv_Click" HorizontalAlignment="Left"/>
+              <TextBlock Text="{Binding CsvTagImportStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
+              <CheckBox Content="I reviewed and confirm every per-file CSV change"
+                        IsChecked="{Binding IsCsvTagEditConfirmed}"/>
+              <Button Content="Apply imported CSV changes" Command="{Binding ApplyImportedTagCsvCommand}"
+                      IsEnabled="{Binding IsCsvTagEditConfirmed}" HorizontalAlignment="Left"/>
+              <ItemsControl ItemsSource="{Binding CsvTagPreviews}">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <StackPanel Margin="0,4" Spacing="2">
+                    <TextBlock Text="{Binding RowNumber, StringFormat=CSV row {0}}" FontSize="10" Foreground="#888888"/>
+                    <TextBlock Text="{Binding Preview.FilePath}" FontSize="10" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Preview.NewTitle}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewArtist}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                    <TextBlock Text="{Binding Preview.NewAlbum}" FontSize="11" Foreground="{DynamicResource OblifyAccent}"/>
+                  </StackPanel>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
           <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="18">
@@ -381,10 +414,31 @@
                        FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
-        <Border Grid.Row="2" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
-          <Grid RowDefinitions="Auto,*">
-            <TextBlock Text="AUDIT FINDINGS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
-            <ListBox Grid.Row="1" ItemsSource="{Binding LibraryAuditIssues}" Background="Transparent" BorderThickness="0">
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12">
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
+            <Grid RowDefinitions="Auto,*">
+              <TextBlock Text="EXACT DUPLICATE GROUPS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
+              <ListBox Grid.Row="1" ItemsSource="{Binding DuplicateFileGroups}" Background="Transparent" BorderThickness="0">
+                <ListBox.ItemTemplate><DataTemplate>
+                  <Border Background="#292929" CornerRadius="7" Padding="10" Margin="0,3">
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="{Binding TrackIds.Count, StringFormat={}{0} identical files}" FontWeight="SemiBold"/>
+                      <ItemsControl ItemsSource="{Binding FilePaths}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                          <TextBlock Text="{Binding}" FontSize="10" Foreground="#A7A7A7" TextWrapping="Wrap"/>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="{Binding ContentHash}" FontSize="9" Foreground="#777777" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Border>
+          <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="12" Padding="14">
+            <Grid RowDefinitions="Auto,*">
+              <TextBlock Text="AUDIT FINDINGS" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7" Margin="2,0,0,10"/>
+              <ListBox Grid.Row="1" ItemsSource="{Binding LibraryAuditIssues}" Background="Transparent" BorderThickness="0">
               <ListBox.ItemTemplate><DataTemplate>
                 <Border Background="#292929" CornerRadius="7" Padding="10" Margin="0,3">
                   <StackPanel Spacing="4">
@@ -396,9 +450,10 @@
                   </StackPanel>
                 </Border>
               </DataTemplate></ListBox.ItemTemplate>
-            </ListBox>
-          </Grid>
-        </Border>
+              </ListBox>
+            </Grid>
+          </Border>
+        </Grid>
       </Grid>
     </Grid>
 
