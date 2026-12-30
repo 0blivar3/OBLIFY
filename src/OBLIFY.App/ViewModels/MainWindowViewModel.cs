@@ -128,7 +128,8 @@ public partial class MainWindowViewModel : ObservableObject
             }
             var history = await _userMusicDataService.GetHistoryAsync(5000);
             ListeningHistory.Clear();
-            foreach (var entry in history) ListeningHistory.Add(entry);\n            ApplyHistoryFilters();
+            foreach (var entry in history) ListeningHistory.Add(entry);
+            ApplyHistoryFilters();
         }
         catch (Exception exception)
         {
