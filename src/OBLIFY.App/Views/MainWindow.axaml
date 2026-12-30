@@ -272,6 +272,122 @@
       </Grid>
     </Grid>
 
+    <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*" Margin="28" IsVisible="{Binding IsWrappedSection}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="OBLIFY Wrapped" FontSize="30" FontWeight="Bold"/>
+          <TextBlock Text="A personal recap of the music you actually listened to." Foreground="#A7A7A7"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="↻ Refresh" Command="{Binding RefreshWrappedCommand}" VerticalAlignment="Center"/>
+      </Grid>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Margin="0,18,0,0">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
+            <Button Content="Monthly" Command="{Binding ShowMonthlyWrappedCommand}"/>
+            <Button Grid.Column="1" Content="Yearly" Command="{Binding ShowYearlyWrappedCommand}"/>
+            <TextBlock Grid.Column="2" Text="{Binding WrappedTitle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            <Button Grid.Column="3" Content="←" Command="{Binding PreviousWrappedPeriodCommand}" ToolTip.Tip="Previous period"/>
+            <Button Grid.Column="4" Content="→" Command="{Binding NextWrappedPeriodCommand}" IsEnabled="{Binding WrappedPeriodOffset}" ToolTip.Tip="Next period"/>
+          </Grid>
+
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="22">
+            <StackPanel Spacing="8">
+              <TextBlock Text="YOUR LISTENING STORY" FontSize="11" FontWeight="Bold" Foreground="#A7A7A7"/>
+              <TextBlock Text="{Binding WrappedSummary}" FontSize="25" FontWeight="Bold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding WrappedUniqueSummary}" Foreground="#B8B8B8"/>
+              <TextBlock Text="{Binding WrappedStatus}" FontSize="11" Foreground="#888888"/>
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+            <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="PEAK DAY" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{Binding WrappedPeakDay}" FontSize="17" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="MOST ACTIVE HOUR" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{Binding WrappedPeakHour}" FontSize="17" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="YOUR TOP TRACK" FontSize="10" FontWeight="Bold" Foreground="#888888"/>
+                <TextBlock Text="{Binding WrappedTopTrackShare}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="16">
+            <StackPanel Spacing="8">
+              <TextBlock Text="MUSIC DNA" FontSize="12" FontWeight="Bold"/>
+              <TextBlock Text="{Binding WrappedMusicDna}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <ItemsControl ItemsSource="{Binding WrappedTopGenres}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Background="#303030" CornerRadius="12" Padding="10,5" Margin="0,0,7,6">
+                    <TextBlock Text="{Binding Genre}" FontSize="11"/>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="TOP TRACKS" FontSize="12" FontWeight="Bold"/>
+                <ItemsControl ItemsSource="{Binding WrappedTopTracks}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Track.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Track.Artist}" FontSize="11" Foreground="#A7A7A7"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding PlayCount, StringFormat={}{0:N0}}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="TOP ARTISTS" FontSize="12" FontWeight="Bold"/>
+                <ItemsControl ItemsSource="{Binding WrappedTopArtists}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                      <TextBlock Text="{Binding Artist}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding PlayCount, StringFormat={}{0:N0}}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Background="{DynamicResource CardBackground}" CornerRadius="10" Padding="14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="TOP ALBUMS" FontSize="12" FontWeight="Bold"/>
+              <ItemsControl ItemsSource="{Binding WrappedTopAlbums}">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Album}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding PlayCount, StringFormat={}{0:N0} plays}" VerticalAlignment="Center" FontSize="11"/>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
     <Border Grid.Row="0" Grid.Column="2" Background="#181818" Padding="20" IsVisible="{Binding IsRightPanelOpen}">
       <StackPanel Spacing="12">
         <TextBlock Text="NOW PLAYING" FontSize="12" Foreground="#A7A7A7"/>
