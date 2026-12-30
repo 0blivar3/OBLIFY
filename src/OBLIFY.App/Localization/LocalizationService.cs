@@ -107,8 +107,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["now_playing"] = "СЕЙЧАС ИГРАЕТ", ["playback_queue"] = "ОЧЕРЕДЬ ВОСПРОИЗВЕДЕНИЯ",
         ["shuffle"] = "Перемешать", ["liked_songs"] = "ИЗБРАННОЕ",
         ["remove_from_liked_songs"] = "Убрать из избранного", ["recently_played"] = "НЕДАВНО ПРОСЛУШАНО",
-        ["pause"] = "Пауза", ["stop"] = "Стоп", ["volume"] = "Громкость",
-        ["language"] = "ЯЗЫК", ["language_description"] = "Выберите язык интерфейса OBLIFY."
+        ["pause"] = "Пауза", ["stop"] = "Стоп", ["volume"] = "Громкость"
     };
 
     private LocalizationService()
