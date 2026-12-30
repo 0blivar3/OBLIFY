@@ -225,6 +225,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
                     await StartCurrentAsync();
                 else
                     CurrentTrackChanged?.Invoke(null);
+                QueueChanged?.Invoke();
             }
             finally
             {
