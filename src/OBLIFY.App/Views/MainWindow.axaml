@@ -828,22 +828,33 @@
     </Border>
 
     <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource CardBackground}" Padding="20,12">
-      <Grid ColumnDefinitions="*,Auto,*" VerticalAlignment="Center">
+      <Grid ColumnDefinitions="*,2*,*" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Border Width="52" Height="52" Background="#292929" CornerRadius="5" ClipToBounds="True">
             <Image Source="{Binding CurrentTrack.ArtworkPath, Converter={StaticResource ArtworkBitmapConverter}}" Stretch="UniformToFill"/>
           </Border>
           <StackPanel VerticalAlignment="Center" Spacing="3">
-            <TextBlock Text="{Binding CurrentTrack.Title, FallbackValue='Nothing playing'}" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='OBLIFY'}" FontSize="12" Foreground="#A7A7A7"/>
+            <TextBlock Text="{Binding CurrentTrack.Title, FallbackValue='Nothing playing'}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='OBLIFY'}" FontSize="12" Foreground="#A7A7A7" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Button Content="|◀" Command="{Binding PreviousCommand}"/>
-          <Button Content="{loc:Loc Key=pause, Fallback='Pause'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding IsPlaying}"/>
-          <Button Content="{loc:Loc Key=play, Fallback='Play'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding !IsPlaying}"/>
-          <Button Content="▶|" Command="{Binding NextCommand}"/>
-          <Button Content="{loc:Loc Key=stop, Fallback='Stop'}" Command="{Binding StopCommand}"/>
+        <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+            <Button Content="|◀" Command="{Binding PreviousCommand}"/>
+            <Button Content="{loc:Loc Key=pause, Fallback='Pause'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding IsPlaying}"/>
+            <Button Content="{loc:Loc Key=play, Fallback='Play'}" Command="{Binding TogglePlaybackCommand}" IsVisible="{Binding !IsPlaying}"/>
+            <Button Content="▶|" Command="{Binding NextCommand}"/>
+            <Button Content="{loc:Loc Key=stop, Fallback='Stop'}" Command="{Binding StopCommand}"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Width="420">
+            <TextBlock Text="{Binding PlaybackPositionLabel}" FontSize="10" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+            <Slider Grid.Column="1" Minimum="0" Maximum="{Binding PlaybackDurationSeconds}"
+                    Value="{Binding PlaybackPositionSeconds, Mode=TwoWay}"
+                    IsEnabled="{Binding IsPlaybackSeekEnabled}"
+                    PointerPressed="SeekSlider_PointerPressed" PointerReleased="SeekSlider_PointerReleased"
+                    KeyUp="SeekSlider_KeyUp" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding PlaybackDurationLabel}" FontSize="10" Foreground="#A7A7A7" VerticalAlignment="Center"/>
+          </Grid>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="{loc:Loc Key=volume, Fallback='Volume'}" Foreground="#A7A7A7" VerticalAlignment="Center"/>
