@@ -455,7 +455,7 @@
           <ItemsControl ItemsSource="{Binding ListeningHistory}">
             <ItemsControl.ItemTemplate><DataTemplate>
               <StackPanel Margin="0,3" Spacing="1">
-                <TextBlock Text="{Binding Track.Title, FallbackValue='Unavailable track'}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="{Binding PlayedAtUtc, StringFormat={}{0:yyyy-MM-dd HH:mm}}" FontSize="10" Foreground="#888888"/>
               </StackPanel>
             </DataTemplate></ItemsControl.ItemTemplate>
