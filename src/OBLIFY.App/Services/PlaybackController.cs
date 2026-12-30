@@ -28,6 +28,10 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     public event Action? QueueChanged;
     public event Action? ListeningHistoryChanged;
     public event Action<string>? PlaybackError;
+    public event Action<string>? AudioOutputRecovered;
+    public event Action? AudioOutputDeviceChanged;
+    public string? SelectedAudioOutputDeviceId => _audioEngine.SelectedAudioOutputDeviceId;
+    public IReadOnlyList<AudioOutputDeviceInfo> GetAudioOutputDevices() => _audioEngine.GetAudioOutputDevices();
 
     public PlaybackController(IAudioEngine audioEngine, PlaybackQueue queue,
         ILogger<PlaybackController> logger, UserMusicDataService userMusicData)
@@ -39,6 +43,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         _audioEngine.EndReached += OnEndReached;
         _audioEngine.PlaybackError += OnPlaybackError;
         _audioEngine.PositionChanged += OnPositionChanged;
+        _audioEngine.AudioOutputRecovered += OnAudioOutputRecovered;
     }
 
     public Task PlayAsync(Track track, CancellationToken cancellationToken = default)
@@ -270,12 +275,46 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
             Queue.ShuffleEnabled = state.ShuffleEnabled;
             Queue.RepeatMode = Enum.IsDefined(typeof(PlaybackRepeatMode), state.RepeatMode)
                 ? (PlaybackRepeatMode)state.RepeatMode : PlaybackRepeatMode.Off;
+            if (!string.IsNullOrWhiteSpace(state.AudioOutputDeviceId))
+            {
+                var restoredDevice = await _audioEngine.SetAudioOutputDeviceAsync(state.AudioOutputDeviceId, cancellationToken);
+                if (!restoredDevice)
+                    _logger.LogWarning("Saved audio output device {DeviceId} is no longer available; using the system default.", state.AudioOutputDeviceId);
+            }
             await _audioEngine.SetVolumeAsync((float)(Math.Clamp(state.VolumePercent, 0, 100) / 100d), cancellationToken);
             _pendingRestorePosition = TimeSpan.FromMilliseconds(Math.Max(0, state.PositionMilliseconds));
             CurrentTrackChanged?.Invoke(Queue.Current);
             QueueChanged?.Invoke();
         }
         finally { _transitionGate.Release(); }
+    }
+
+
+    public async Task<bool> SetAudioOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _transitionGate.WaitAsync(cancellationToken);
+        try
+        {
+            var changed = await _audioEngine.SetAudioOutputDeviceAsync(deviceId, cancellationToken);
+            if (!changed)
+                return false;
+
+            await SaveStateCoreAsync(cancellationToken);
+            AudioOutputDeviceChanged?.Invoke();
+            return true;
+        }
+        finally
+        {
+            _transitionGate.Release();
+        }
+    }
+
+    private void OnAudioOutputRecovered(string message)
+    {
+        _logger.LogWarning("{AudioOutputRecoveryMessage}", message);
+        AudioOutputRecovered?.Invoke(message);
+        _ = SaveStateAsync();
     }
 
     public async Task SaveStateAsync(CancellationToken cancellationToken = default)
@@ -292,7 +331,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         {
             await _userMusicData.SavePlayerStateAsync(Queue.Tracks.Select(x => x.Id), Queue.Current?.Id, Queue.CurrentIndex,
                 _pendingRestorePosition ?? _audioEngine.Position, _audioEngine.Volume * 100, Queue.ShuffleEnabled, (int)Queue.RepeatMode,
-                cancellationToken);
+                cancellationToken, _audioEngine.SelectedAudioOutputDeviceId);
         }
         catch (Exception exception) { _logger.LogWarning(exception, "Could not persist player state."); }
     }
@@ -380,5 +419,6 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
         _audioEngine.EndReached -= OnEndReached;
         _audioEngine.PlaybackError -= OnPlaybackError;
         _audioEngine.PositionChanged -= OnPositionChanged;
+        _audioEngine.AudioOutputRecovered -= OnAudioOutputRecovered;
     }
 }
