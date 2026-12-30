@@ -40,10 +40,20 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         if (listened < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(listened));
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var track = await db.Tracks.AsNoTracking().SingleOrDefaultAsync(x => x.Id == trackId, cancellationToken);
-        if (track is null) return;
+        if (track is not null)
+            await RecordPlayAsync(track, playedAtUtc, listened, completed, cancellationToken);
+    }
+
+    public async Task RecordPlayAsync(Track track, DateTimeOffset playedAtUtc, TimeSpan listened, bool completed,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (listened < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(listened));
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var libraryTrackExists = await db.Tracks.AnyAsync(x => x.Id == track.Id, cancellationToken);
         db.ListeningHistory.Add(new ListeningHistoryEntry
         {
-            TrackId = trackId,
+            TrackId = libraryTrackExists ? track.Id : null,
             TrackTitle = track.Title,
             TrackArtist = track.Artist,
             TrackAlbum = track.Album,
