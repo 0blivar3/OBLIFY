@@ -127,8 +127,7 @@ public sealed class PlaylistServiceTests
                     CreateIndexOperation index => $"CreateIndex {index.Name} on {index.Table}({string.Join(",", index.Columns)}) unique={index.IsUnique}",
                     _ => operation.GetType().Name
                 })));
-            var beforeSnapshotMigration = migrationsAssembly.Migrations.Keys.ElementAt(migrationsAssembly.Migrations.Count - 2);
-            await db.Database.MigrateAsync(beforeSnapshotMigration);
+            await db.Database.MigrateAsync();
         }
 
         var track = CreateTrack("Migrated track");
@@ -138,11 +137,38 @@ public sealed class PlaylistServiceTests
             db.Tracks.Add(track);
             db.Playlists.Add(playlist);
             await db.SaveChangesAsync();
-            // Seed the pre-007 schema exactly as an existing user database would contain it.
+            // Recreate the pre-007 schema with existing rows to verify migration backfill.
+            await db.Database.ExecuteSqlRawAsync("""
+                DROP TABLE "TrackFavorites";
+                CREATE TABLE "TrackFavorites" (
+                    "TrackId" TEXT NOT NULL CONSTRAINT "PK_TrackFavorites" PRIMARY KEY,
+                    "AddedAtUtc" TEXT NOT NULL,
+                    CONSTRAINT "FK_TrackFavorites_Tracks_TrackId"
+                        FOREIGN KEY ("TrackId") REFERENCES "Tracks" ("Id") ON DELETE CASCADE
+                );
+                DROP TABLE "PlaylistTracks";
+                CREATE TABLE "PlaylistTracks" (
+                    "PlaylistId" TEXT NOT NULL,
+                    "TrackId" TEXT NOT NULL,
+                    "Position" INTEGER NOT NULL,
+                    "DateAddedUtc" TEXT NOT NULL,
+                    CONSTRAINT "PK_PlaylistTracks" PRIMARY KEY ("PlaylistId", "TrackId"),
+                    CONSTRAINT "FK_PlaylistTracks_Playlists_PlaylistId"
+                        FOREIGN KEY ("PlaylistId") REFERENCES "Playlists" ("Id") ON DELETE CASCADE,
+                    CONSTRAINT "FK_PlaylistTracks_Tracks_TrackId"
+                        FOREIGN KEY ("TrackId") REFERENCES "Tracks" ("Id") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX "IX_PlaylistTracks_PlaylistId_Position"
+                    ON "PlaylistTracks" ("PlaylistId", "Position");
+                CREATE INDEX "IX_PlaylistTracks_TrackId"
+                    ON "PlaylistTracks" ("TrackId");
+                """);
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"INSERT INTO \"TrackFavorites\" (\"TrackId\", \"AddedAtUtc\") VALUES ({track.Id}, {DateTimeOffset.UtcNow})");
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"INSERT INTO \"PlaylistTracks\" (\"PlaylistId\", \"TrackId\", \"Position\", \"DateAddedUtc\") VALUES ({playlist.Id}, {track.Id}, {0}, {DateTimeOffset.UtcNow})");
+            await db.Database.ExecuteSqlRawAsync(
+                "DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = '202612300007_PreserveFavoritesAndPlaylists'");
             await db.Database.MigrateAsync();
         }
 
