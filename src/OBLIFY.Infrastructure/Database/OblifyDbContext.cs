@@ -7,6 +7,8 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
 {
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<LibraryFolder> LibraryFolders => Set<LibraryFolder>();
+    public DbSet<Playlist> Playlists => Set<Playlist>();
+    public DbSet<PlaylistTrack> PlaylistTracks => Set<PlaylistTrack>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,5 +25,19 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         folder.HasIndex(x => x.Path).IsUnique();
         folder.Property(x => x.Path).HasMaxLength(2048).IsRequired();
         folder.Property(x => x.DisplayName).HasMaxLength(512).IsRequired();
+
+        var playlist = modelBuilder.Entity<Playlist>();
+        playlist.HasKey(x => x.Id);
+        playlist.Property(x => x.Name).HasMaxLength(128).IsRequired();
+        playlist.Property(x => x.Description).HasMaxLength(2048);
+        playlist.HasIndex(x => x.Name);
+        playlist.HasMany(x => x.Entries).WithOne(x => x.Playlist)
+            .HasForeignKey(x => x.PlaylistId).OnDelete(DeleteBehavior.Cascade);
+
+        var playlistTrack = modelBuilder.Entity<PlaylistTrack>();
+        playlistTrack.HasKey(x => new { x.PlaylistId, x.TrackId });
+        playlistTrack.HasIndex(x => new { x.PlaylistId, x.Position }).IsUnique();
+        playlistTrack.HasOne(x => x.Track).WithMany()
+            .HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.Cascade);
     }
 }
