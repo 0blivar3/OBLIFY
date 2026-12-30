@@ -1,0 +1,107 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using OBLIFY.App.Services;
+using OBLIFY.Core.Models;
+using OBLIFY.Infrastructure.Database;
+using Xunit;
+
+namespace OBLIFY.Infrastructure.Tests;
+
+public sealed class PlaylistServiceTests
+{
+    [Fact]
+    public async Task PlaylistSupportsAddReorderAndRemoveWithoutDuplicateEntries()
+    {
+        await using var database = new TestDatabase();
+        var tracks = new[]
+        {
+            CreateTrack("First"),
+            CreateTrack("Second"),
+            CreateTrack("Third")
+        };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.AddRange(tracks);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new PlaylistService(new TestDbContextFactory(database.Options));
+        var playlist = await service.CreatePlaylistAsync("  Road trip  ");
+
+        Assert.Equal("Road trip", playlist.Name);
+        Assert.Equal(3, await service.AddTracksAsync(playlist.Id, tracks.Select(track => track.Id)));
+        Assert.Equal(0, await service.AddTracksAsync(playlist.Id, tracks.Select(track => track.Id)));
+
+        await service.MoveTrackAsync(playlist.Id, tracks[2].Id, 0);
+        var afterMove = await service.GetPlaylistAsync(playlist.Id);
+        Assert.Equal(new[] { "Third", "First", "Second" },
+            afterMove!.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Track!.Title));
+
+        await service.RemoveTrackAsync(playlist.Id, tracks[0].Id);
+        var afterRemove = await service.GetPlaylistAsync(playlist.Id);
+        Assert.Equal(new[] { "Third", "Second" },
+            afterRemove!.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Track!.Title));
+        Assert.Equal(new[] { 0, 1 }, afterRemove.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Position));
+    }
+
+    [Fact]
+    public async Task DeletingPlaylistDoesNotDeleteLibraryTracks()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack("Keep me");
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new PlaylistService(new TestDbContextFactory(database.Options));
+        var playlist = await service.CreatePlaylistAsync("Temporary");
+        await service.AddTracksAsync(playlist.Id, [track.Id]);
+        await service.DeletePlaylistAsync(playlist.Id);
+
+        await using var verify = database.CreateDbContext();
+        Assert.True(await verify.Tracks.AnyAsync(item => item.Id == track.Id));
+        Assert.False(await verify.Playlists.AnyAsync(item => item.Id == playlist.Id));
+    }
+
+    private static Track CreateTrack(string title) => new()
+    {
+        FilePath = $"/music/{title}.flac",
+        Title = title,
+        Artist = "Test Artist",
+        Album = "Test Album"
+    };
+
+    private sealed class TestDatabase : IAsyncDisposable
+    {
+        private readonly SqliteConnection _connection = new("Data Source=:memory:");
+        public DbContextOptions<OblifyDbContext> Options { get; }
+
+        public TestDatabase()
+        {
+            _connection.Open();
+            Options = new DbContextOptionsBuilder<OblifyDbContext>()
+                .UseSqlite(_connection)
+                .Options;
+            using var db = CreateDbContext();
+            db.Database.EnsureCreated();
+        }
+
+        public OblifyDbContext CreateDbContext() => new(Options);
+
+        public ValueTask DisposeAsync() => _connection.DisposeAsync();
+    }
+
+    private sealed class TestDbContextFactory(DbContextOptions<OblifyDbContext> options)
+        : IDbContextFactory<OblifyDbContext>
+    {
+        public OblifyDbContext CreateDbContext() => new(options);
+
+        public Task<OblifyDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(CreateDbContext());
+        }
+    }
+}
