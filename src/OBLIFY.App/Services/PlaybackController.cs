@@ -17,6 +17,7 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
     private readonly Stopwatch _listeningClock = new();
     private long _playbackGeneration;
     private long _lastPeriodicSaveTimestamp;
+    private long _lastUiPositionTimestamp;
     private Track? _sessionTrack;
     private DateTimeOffset _sessionStartedAtUtc;
     private TimeSpan _sessionListened;
@@ -378,13 +379,20 @@ public sealed class PlaybackController : IAsyncDisposable, IDisposable
 
     private void OnPositionChanged(TimeSpan position)
     {
-        if (_disposed || _sessionTrack is null || !_listeningClock.IsRunning) return;
+        if (_disposed) return;
+
+        // Keep the UI seek bar responsive without persisting every audio-engine tick.
         var now = Stopwatch.GetTimestamp();
-        var previous = Interlocked.Read(ref _lastPeriodicSaveTimestamp);
-        if (previous != 0 && Stopwatch.GetElapsedTime(previous, now) < TimeSpan.FromSeconds(10)) return;
-        PlaybackPositionChanged?.Invoke();
-        if (Interlocked.CompareExchange(ref _lastPeriodicSaveTimestamp, now, previous) != previous) return;
-        _ = SaveStateAsync();
+        var previousUi = Interlocked.Read(ref _lastUiPositionTimestamp);
+        if ((previousUi == 0 || Stopwatch.GetElapsedTime(previousUi, now) >= TimeSpan.FromMilliseconds(200)) &&
+            Interlocked.CompareExchange(ref _lastUiPositionTimestamp, now, previousUi) == previousUi)
+            PlaybackPositionChanged?.Invoke();
+
+        if (_sessionTrack is null || !_listeningClock.IsRunning) return;
+        var previousSave = Interlocked.Read(ref _lastPeriodicSaveTimestamp);
+        if (previousSave != 0 && Stopwatch.GetElapsedTime(previousSave, now) < TimeSpan.FromSeconds(10)) return;
+        if (Interlocked.CompareExchange(ref _lastPeriodicSaveTimestamp, now, previousSave) == previousSave)
+            _ = SaveStateAsync();
     }
 
     private void OnEndReached(object? sender, EventArgs args)
