@@ -61,6 +61,67 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
             .Take(limit).ToList();
     }
 
+    public async Task<MusicStatisticsSnapshot> GetStatisticsAsync(int topLimit = 10,
+        int activityDays = 30, CancellationToken cancellationToken = default)
+    {
+        if (topLimit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(topLimit));
+        if (activityDays is < 7 or > 366) throw new ArgumentOutOfRangeException(nameof(activityDays));
+
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var history = db.ListeningHistory.AsNoTracking();
+        var totalPlays = await history.CountAsync(cancellationToken);
+        var totalListened = await history.Select(x => (long?)x.ListenedMilliseconds)
+            .SumAsync(cancellationToken) ?? 0;
+        var uniqueTracks = await history.Select(x => x.TrackId).Distinct().CountAsync(cancellationToken);
+
+        var aggregates = await history.GroupBy(x => x.TrackId)
+            .Select(group => new
+            {
+                TrackId = group.Key,
+                PlayCount = group.Count(),
+                ListenedMilliseconds = group.Sum(x => x.ListenedMilliseconds)
+            })
+            .ToListAsync(cancellationToken);
+        var aggregateIds = aggregates.Select(x => x.TrackId).ToArray();
+        var tracks = await db.Tracks.AsNoTracking()
+            .Where(track => aggregateIds.Contains(track.Id))
+            .ToDictionaryAsync(track => track.Id, cancellationToken);
+
+        var topTracks = aggregates
+            .Where(x => tracks.ContainsKey(x.TrackId))
+            .OrderByDescending(x => x.PlayCount)
+            .ThenByDescending(x => x.ListenedMilliseconds)
+            .Take(topLimit)
+            .Select(x => new TrackListeningStat(tracks[x.TrackId], x.PlayCount, x.ListenedMilliseconds))
+            .ToList();
+
+        var topArtists = aggregates
+            .Where(x => tracks.ContainsKey(x.TrackId))
+            .GroupBy(x => string.IsNullOrWhiteSpace(tracks[x.TrackId].Artist) ? "Unknown Artist" : tracks[x.TrackId].Artist.Trim(),
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ArtistListeningStat(group.Key, group.Sum(x => x.PlayCount),
+                group.Sum(x => x.ListenedMilliseconds)))
+            .OrderByDescending(x => x.PlayCount)
+            .ThenByDescending(x => x.ListenedMilliseconds)
+            .Take(topLimit)
+            .ToList();
+
+        var sinceUtc = DateTimeOffset.UtcNow.AddDays(-activityDays);
+        var recentEntries = await history
+            .Where(x => x.PlayedAtUtc >= sinceUtc)
+            .Select(x => new { x.PlayedAtUtc, x.ListenedMilliseconds })
+            .ToListAsync(cancellationToken);
+        var dailyActivity = recentEntries
+            .GroupBy(x => DateOnly.FromDateTime(x.PlayedAtUtc.ToLocalTime().DateTime))
+            .Select(group => new DailyListeningStat(group.Key, group.Count(),
+                group.Sum(x => Math.Max(0, x.ListenedMilliseconds))))
+            .OrderBy(x => x.Date)
+            .ToList();
+
+        return new MusicStatisticsSnapshot(totalPlays, uniqueTracks, Math.Max(0, totalListened),
+            dailyActivity, topTracks, topArtists);
+    }
+
     public async Task<PersistedPlayerState> GetPlayerStateAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
