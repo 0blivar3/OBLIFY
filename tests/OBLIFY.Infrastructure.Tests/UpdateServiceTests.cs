@@ -125,7 +125,7 @@ public sealed class UpdateServiceTests
           "platform": "win-x64",
           "assets": [
             {
-              "kind": "package",
+              "kind": "portable",
               "file": "OBLIFY-0.2.0-win-x64.zip",
               "url": "https://github.com/0blivar3/OBLIFY/releases/download/v0.2.0/OBLIFY-0.2.0-win-x64.zip",
               "size": {{size}},
