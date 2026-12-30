@@ -15,6 +15,13 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
     public ObservableCollection<LibraryFolder> LibraryFolders { get; } = [];
+    private const int PageSize = 100;
+    private int _totalTrackCount;
+
+    [ObservableProperty] private int _currentPageIndex;
+    [ObservableProperty] private string _pageStatus = "Page 1";
+    [ObservableProperty] private bool _canGoToPreviousPage;
+    [ObservableProperty] private bool _canGoToNextPage;
 
     [ObservableProperty] private LibraryFolder? _selectedLibraryFolder;
 
@@ -172,7 +179,27 @@ public partial class MainWindowViewModel : ObservableObject
         VolumePercent = Math.Clamp(volume * 100, 0, 100);
     }
 
-    partial void OnSearchTextChanged(string value) => RefreshFilteredTracks();
+    partial void OnSearchTextChanged(string value)
+    {
+        CurrentPageIndex = 0;
+        _ = LoadLibraryAsync();
+    }
+
+    [RelayCommand]
+    private async Task PreviousPageAsync()
+    {
+        if (CurrentPageIndex <= 0) return;
+        CurrentPageIndex--;
+        await LoadLibraryAsync();
+    }
+
+    [RelayCommand]
+    private async Task NextPageAsync()
+    {
+        if (!CanGoToNextPage) return;
+        CurrentPageIndex++;
+        await LoadLibraryAsync();
+    }
 
     private async Task LoadLibraryFoldersAsync()
     {
@@ -193,33 +220,33 @@ public partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            var tracks = await _libraryService.GetTracksAsync();
+            var query = SearchText.Trim();
+            _totalTrackCount = await _libraryService.GetTrackCountAsync(query);
+            var maxPage = Math.Max(0, (_totalTrackCount - 1) / PageSize);
+            if (CurrentPageIndex > maxPage) CurrentPageIndex = maxPage;
+
+            var tracks = await _libraryService.GetTracksPageAsync(CurrentPageIndex, PageSize, query);
             Tracks.Clear();
+            FilteredTracks.Clear();
             foreach (var track in tracks)
+            {
                 Tracks.Add(track);
-            RefreshFilteredTracks();
-            if (Tracks.Count > 0 && LibraryStatus.StartsWith("Choose a folder", StringComparison.Ordinal))
-                LibraryStatus = $"{Tracks.Count} tracks in your library";
+                FilteredTracks.Add(track);
+            }
+
+            CanGoToPreviousPage = CurrentPageIndex > 0;
+            CanGoToNextPage = (CurrentPageIndex + 1) * PageSize < _totalTrackCount;
+            PageStatus = _totalTrackCount == 0
+                ? "No tracks"
+                : $"Page {CurrentPageIndex + 1} of {maxPage + 1} · {_totalTrackCount:N0} tracks";
+
+            if (_totalTrackCount > 0 && LibraryStatus.StartsWith("Choose a folder", StringComparison.Ordinal))
+                LibraryStatus = $"{_totalTrackCount:N0} tracks in your library";
         }
         catch (Exception exception)
         {
             LibraryStatus = $"Could not load library: {exception.Message}";
         }
-    }
-
-    private void RefreshFilteredTracks()
-    {
-        var query = SearchText.Trim();
-        var matches = string.IsNullOrEmpty(query)
-            ? Tracks
-            : Tracks.Where(track =>
-                track.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                track.Artist.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                track.Album.Contains(query, StringComparison.OrdinalIgnoreCase));
-
-        FilteredTracks.Clear();
-        foreach (var track in matches)
-            FilteredTracks.Add(track);
     }
 
     private void OnPlaybackCurrentTrackChanged(Track? track) =>
