@@ -99,6 +99,42 @@ public sealed class UserMusicDataServiceTests
     }
 
     [Fact]
+    public async Task HistorySearchUsesFtsPrefixesAndTracksHistoryChanges()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack();
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        await service.RecordPlayAsync(track.Id, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1), false);
+
+        var prefixMatches = await service.GetHistoryPageAsync(0, 20, "favor");
+        Assert.Equal(1, prefixMatches.TotalCount);
+
+        await using (var db = database.CreateDbContext())
+        {
+            var entry = await db.ListeningHistory.SingleAsync();
+            db.ListeningHistory.Update(entry with { TrackTitle = "Renamed recording" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(0, (await service.GetHistoryPageAsync(0, 20, "favor")).TotalCount);
+        Assert.Equal(1, (await service.GetHistoryPageAsync(0, 20, "renam")).TotalCount);
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.ListeningHistory.Remove(await db.ListeningHistory.SingleAsync());
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(0, (await service.GetHistoryPageAsync(0, 20, "renam")).TotalCount);
+    }
+
+    [Fact]
     public async Task HistoryIsNewestFirstAndPlayerStateRoundTripsSafely()
     {
         await using var database = new TestDatabase();
@@ -266,6 +302,30 @@ public sealed class UserMusicDataServiceTests
             Options = new DbContextOptionsBuilder<OblifyDbContext>().UseSqlite(_connection).Options;
             using var db = CreateDbContext();
             db.Database.EnsureCreated();
+            db.Database.ExecuteSqlRaw("""
+                CREATE VIRTUAL TABLE "ListeningHistoryFts" USING fts5(
+                    "TrackTitle", "TrackArtist", "TrackAlbum",
+                    tokenize = 'unicode61 remove_diacritics 2'
+                );
+                CREATE TRIGGER "TR_ListeningHistory_Fts_Insert"
+                AFTER INSERT ON "ListeningHistory"
+                BEGIN
+                    INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
+                    VALUES (new."Id", new."TrackTitle", new."TrackArtist", new."TrackAlbum");
+                END;
+                CREATE TRIGGER "TR_ListeningHistory_Fts_Delete"
+                AFTER DELETE ON "ListeningHistory"
+                BEGIN
+                    DELETE FROM "ListeningHistoryFts" WHERE rowid = old."Id";
+                END;
+                CREATE TRIGGER "TR_ListeningHistory_Fts_Update"
+                AFTER UPDATE OF "TrackTitle", "TrackArtist", "TrackAlbum" ON "ListeningHistory"
+                BEGIN
+                    DELETE FROM "ListeningHistoryFts" WHERE rowid = old."Id";
+                    INSERT INTO "ListeningHistoryFts"(rowid, "TrackTitle", "TrackArtist", "TrackAlbum")
+                    VALUES (new."Id", new."TrackTitle", new."TrackArtist", new."TrackAlbum");
+                END;
+                """);
         }
 
         public OblifyDbContext CreateDbContext() => new(Options);
