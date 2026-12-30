@@ -26,7 +26,6 @@ public sealed partial class PreserveFavoritesAndPlaylists
                 b.HasKey("Id");
                 b.HasIndex("PlayedAtUtc");
                 b.HasIndex("TrackId", "PlayedAtUtc");
-                b.HasIndex("TrackId");
                 b.ToTable("ListeningHistory");
             });
     
@@ -93,7 +92,6 @@ public sealed partial class PreserveFavoritesAndPlaylists
                 b.Property<string>("TrackGenre").HasColumnType("TEXT");
                 b.HasKey("PlaylistId", "TrackId");
                 b.HasIndex("PlaylistId", "Position").IsUnique();
-                b.HasIndex("TrackId");
                 b.ToTable("PlaylistTracks");
             });
     
