@@ -32,6 +32,73 @@ public sealed class UserMusicDataServiceTests
     }
 
     [Fact]
+    public async Task FavoritesSurviveTrackDeletionAndCanStillBeRemoved()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack();
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        await service.SetFavoriteAsync(track.Id, true);
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Remove(await db.Tracks.SingleAsync(item => item.Id == track.Id));
+            await db.SaveChangesAsync();
+        }
+
+        var favorite = Assert.Single(await service.GetFavoritesAsync());
+        Assert.Equal(track.Id, favorite.Id);
+        Assert.Equal(track.Title, favorite.Title);
+        Assert.Equal(track.Artist, favorite.Artist);
+        Assert.Empty(favorite.FilePath);
+
+        await service.SetFavoriteAsync(track.Id, false);
+        Assert.Empty(await service.GetFavoritesAsync());
+    }
+
+    [Fact]
+    public async Task HistoryPageFiltersAndPaginatesInDatabase()
+    {
+        await using var database = new TestDatabase();
+        var firstTrack = CreateTrack();
+        var secondTrack = CreateTrack() with
+        {
+            FilePath = "/music/second.flac",
+            Title = "Second track",
+            Artist = "Other Artist"
+        };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.AddRange(firstTrack, secondTrack);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        var playedAt = DateTimeOffset.UtcNow.AddHours(-3);
+        for (var index = 0; index < 65; index++)
+            await service.RecordPlayAsync(firstTrack.Id, playedAt.AddMinutes(index), TimeSpan.FromMinutes(1), false);
+        await service.RecordPlayAsync(secondTrack.Id, playedAt.AddDays(-2), TimeSpan.FromMinutes(2), true);
+
+        var firstPage = await service.GetHistoryPageAsync(0, 20, "Favorite");
+        Assert.Equal(65, firstPage.TotalCount);
+        Assert.Equal(1, firstPage.UniqueTrackCount);
+        Assert.Equal(65 * 60_000, firstPage.TotalListenedMilliseconds);
+        Assert.Equal(20, firstPage.Entries.Count);
+        Assert.Equal(0, firstPage.PageIndex);
+        Assert.Equal(firstPage.Entries.OrderByDescending(item => item.PlayedAtUtc).First().Id,
+            firstPage.Entries[0].Id);
+
+        var lastPage = await service.GetHistoryPageAsync(99, 20, "Favorite");
+        Assert.Equal(3, lastPage.PageIndex);
+        Assert.Equal(5, lastPage.Entries.Count);
+        Assert.Equal(4, lastPage.PageCount);
+    }
+
+    [Fact]
     public async Task HistoryIsNewestFirstAndPlayerStateRoundTripsSafely()
     {
         await using var database = new TestDatabase();
