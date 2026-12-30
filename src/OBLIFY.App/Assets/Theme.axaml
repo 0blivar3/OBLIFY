@@ -1,10 +1,45 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Color x:Key="AppBackgroundColor">#121212</Color>
-  <Color x:Key="SidebarBackgroundColor">#181818</Color>
-  <Color x:Key="CardBackgroundColor">#202020</Color>
-  <Color x:Key="AccentColor">#A970FF</Color>
+  <Color x:Key="AppBackgroundColor">#100E14</Color>
+  <Color x:Key="SidebarBackgroundColor">#17131D</Color>
+  <Color x:Key="CardBackgroundColor">#211C29</Color>
+  <Color x:Key="AccentColor">#B58AFF</Color>
+  <Color x:Key="AccentHoverColor">#C7A8FF</Color>
+  <Color x:Key="SurfaceHoverColor">#30283B</Color>
+  <Color x:Key="SurfaceBorderColor">#393143</Color>
   <SolidColorBrush x:Key="AppBackground" Color="{DynamicResource AppBackgroundColor}"/>
   <SolidColorBrush x:Key="SidebarBackground" Color="{DynamicResource SidebarBackgroundColor}"/>
   <SolidColorBrush x:Key="CardBackground" Color="{DynamicResource CardBackgroundColor}"/>
   <SolidColorBrush x:Key="OblifyAccent" Color="{DynamicResource AccentColor}"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="{DynamicResource SurfaceHoverColor}"/>
+  <SolidColorBrush x:Key="SurfaceBorder" Color="{DynamicResource SurfaceBorderColor}"/>
+
+  <Style Selector="Button">
+    <Setter Property="Background" Value="#292333"/>
+    <Setter Property="Foreground" Value="#F4EFFB"/>
+    <Setter Property="BorderBrush" Value="#393143"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="12,8"/>
+  </Style>
+  <Style Selector="Button:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource OblifyAccent}"/>
+  </Style>
+  <Style Selector="Button:pressed">
+    <Setter Property="Background" Value="#3A2E4B"/>
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="#17131D"/>
+    <Setter Property="Foreground" Value="#F4EFFB"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="10,7"/>
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="#17131D"/>
+    <Setter Property="Foreground" Value="#F4EFFB"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+  </Style>
+  <Style Selector="CheckBox">
+    <Setter Property="Foreground" Value="#F4EFFB"/>
+  </Style>
 </ResourceDictionary>
