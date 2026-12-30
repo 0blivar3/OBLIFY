@@ -207,6 +207,56 @@ public sealed class LibraryService(
         return new LibraryScanResult(scanResult.DiscoveredPaths.Count, added, updated, moved, relinked, scanResult.Failed, removed, scanResult.IsComplete);
     }
 
+    public async Task<int> RefreshTracksFromFilesAsync(
+        IEnumerable<string> filePaths,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        var paths = filePaths.Select(Path.GetFullPath)
+            .Distinct(PathComparer).ToArray();
+        if (paths.Length == 0) return 0;
+
+        var artworkDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OBLIFY", "Artwork");
+        var refreshed = await scanner.ScanFilesAsync(paths, artworkDirectory, cancellationToken);
+        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var normalized = new HashSet<string>(paths, PathComparer);
+        var existing = await db.Tracks.Where(track => normalized.Contains(track.FilePath))
+            .ToDictionaryAsync(track => track.FilePath, PathComparer, cancellationToken);
+
+        var updated = 0;
+        foreach (var scanned in refreshed)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!existing.TryGetValue(scanned.FilePath, out var current))
+                continue;
+
+            db.Entry(current).CurrentValues.SetValues(
+                scanned with { Id = current.Id, DateAddedUtc = current.DateAddedUtc });
+            updated++;
+
+            await db.TrackFavorites.Where(item => item.TrackId == current.Id)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(item => item.TrackTitle, scanned.Title)
+                    .SetProperty(item => item.TrackArtist, scanned.Artist)
+                    .SetProperty(item => item.TrackAlbum, scanned.Album)
+                    .SetProperty(item => item.TrackGenre, scanned.Genre)
+                    .SetProperty(item => item.TrackFilePath, scanned.FilePath), cancellationToken);
+
+            await db.PlaylistTracks.Where(item => item.TrackId == current.Id)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(item => item.TrackTitle, scanned.Title)
+                    .SetProperty(item => item.TrackArtist, scanned.Artist)
+                    .SetProperty(item => item.TrackAlbum, scanned.Album)
+                    .SetProperty(item => item.TrackGenre, scanned.Genre)
+                    .SetProperty(item => item.TrackFilePath, scanned.FilePath), cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Refreshed metadata for {Updated} edited audio files.", updated);
+        return updated;
+    }
+
     private readonly record struct TrackFingerprint(string Title, string Artist, string Album, long FileSizeBytes, long DurationSeconds);
 
     private static Dictionary<string, Track> FindUnambiguousMovedTracks(
