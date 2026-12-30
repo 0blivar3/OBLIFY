@@ -98,6 +98,50 @@ public sealed class UserMusicDataServiceTests
     }
 
     [Fact]
+    public async Task ListeningHistoryAndAggregatesSurviveTrackDeletion()
+    {
+        await using var database = new TestDatabase();
+        var track = CreateTrack() with { Genre = "Ambient" };
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Add(track);
+            await db.SaveChangesAsync();
+        }
+
+        var service = new UserMusicDataService(new TestDbContextFactory(database.Options));
+        var playedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+        await service.RecordPlayAsync(track.Id, playedAt, TimeSpan.FromMinutes(2), true);
+
+        await using (var db = database.CreateDbContext())
+        {
+            db.Tracks.Remove(await db.Tracks.SingleAsync(x => x.Id == track.Id));
+            await db.SaveChangesAsync();
+        }
+
+        var history = await service.GetHistoryAsync();
+        var entry = Assert.Single(history);
+        Assert.Null(entry.Track);
+        Assert.Null(entry.TrackId);
+        Assert.Equal(track.Title, entry.DisplayTitle);
+        Assert.Equal(track.Artist, entry.DisplayArtist);
+        Assert.Equal(track.Album, entry.DisplayAlbum);
+        Assert.Equal("Ambient", entry.TrackGenre);
+
+        var statistics = await service.GetStatisticsAsync();
+        Assert.Equal(1, statistics.TotalPlays);
+        Assert.Equal(1, statistics.UniqueTracks);
+        Assert.Equal(track.Title, Assert.Single(statistics.TopTracks).Track.Title);
+        Assert.Equal(track.Artist, Assert.Single(statistics.TopArtists).Artist);
+
+        var wrapped = await service.GetWrappedAsync(playedAt.AddHours(-1), playedAt.AddHours(1));
+        Assert.Equal(1, wrapped.TotalPlays);
+        Assert.Equal(1, wrapped.UniqueTracks);
+        Assert.Equal(track.Title, Assert.Single(wrapped.TopTracks).Track.Title);
+        Assert.Equal(track.Artist, Assert.Single(wrapped.TopArtists).Artist);
+        Assert.Equal("Ambient", Assert.Single(wrapped.TopGenres).Genre);
+    }
+
+    [Fact]
     public async Task WrappedAggregatesPeriodAndExcludesBoundaryEntries()
     {
         await using var database = new TestDatabase();
