@@ -127,22 +127,27 @@ public sealed class PlaylistServiceTests
                     CreateIndexOperation index => $"CreateIndex {index.Name} on {index.Table}({string.Join(",", index.Columns)}) unique={index.IsUnique}",
                     _ => operation.GetType().Name
                 })));
-            await db.Database.MigrateAsync();
+            await db.Database.MigrateAsync("202612300006_DecoupleListeningHistory");
         }
 
         var track = CreateTrack("Migrated track");
+        var playlist = new Playlist { Name = "Migrated playlist" };
         await using (var db = new OblifyDbContext(options))
         {
             db.Tracks.Add(track);
+            db.Playlists.Add(playlist);
             await db.SaveChangesAsync();
+            // Seed the pre-007 schema exactly as an existing user database would contain it.
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO \"TrackFavorites\" (\"TrackId\", \"AddedAtUtc\") VALUES ({track.Id}, {DateTimeOffset.UtcNow})");
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO \"PlaylistTracks\" (\"PlaylistId\", \"TrackId\", \"Position\", \"DateAddedUtc\") VALUES ({playlist.Id}, {track.Id}, {0}, {DateTimeOffset.UtcNow})");
+            await db.Database.MigrateAsync();
         }
 
         var factory = new TestDbContextFactory(options);
         var favorites = new UserMusicDataService(factory);
         var playlists = new PlaylistService(factory);
-        await favorites.SetFavoriteAsync(track.Id, true);
-        var playlist = await playlists.CreatePlaylistAsync("Migrated playlist");
-        await playlists.AddTracksAsync(playlist.Id, [track.Id]);
 
         await using (var db = new OblifyDbContext(options))
         {
