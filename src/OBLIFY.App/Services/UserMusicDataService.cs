@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using OBLIFY.Core.Models;
@@ -178,98 +180,145 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         if (activityDays is < 7 or > 366) throw new ArgumentOutOfRangeException(nameof(activityDays));
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var history = db.ListeningHistory.AsNoTracking();
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var connection = db.Database.GetDbConnection();
+            const string identityExpression = """
+                CASE
+                    WHEN h."TrackId" IS NOT NULL THEN 'id:' || CAST(h."TrackId" AS TEXT)
+                    ELSE 'snapshot:' || lower(trim(h."TrackTitle")) || char(31) ||
+                         lower(trim(h."TrackArtist")) || char(31) || lower(trim(h."TrackAlbum"))
+                END
+                """;
 
-        // Let SQLite calculate scalar aggregates and distinct identities. The old
-        // implementation materialized every history entity and its related Track,
-        // including file paths and technical metadata that statistics never use.
-        var totalPlays = await history.CountAsync(cancellationToken);
-        var totalListened = await history.Select(entry => (long?)entry.ListenedMilliseconds)
-            .SumAsync(cancellationToken) ?? 0;
-        var uniqueTrackCount = await history
-            .Select(entry => new
-            {
-                entry.TrackId,
-                Title = entry.TrackId == null ? entry.TrackTitle : string.Empty,
-                Artist = entry.TrackId == null ? entry.TrackArtist : string.Empty,
-                Album = entry.TrackId == null ? entry.TrackAlbum : string.Empty
-            })
-            .Distinct()
-            .CountAsync(cancellationToken);
+            await using var summaryCommand = connection.CreateCommand();
+            summaryCommand.CommandText = $"""
+                SELECT
+                    COUNT(*),
+                    COALESCE(SUM(CASE WHEN "ListenedMilliseconds" > 0 THEN "ListenedMilliseconds" ELSE 0 END), 0),
+                    COUNT(DISTINCT {identityExpression})
+                FROM "ListeningHistory" AS h;
+                """;
+            await using var summaryReader = await summaryCommand.ExecuteReaderAsync(cancellationToken);
+            if (!await summaryReader.ReadAsync(cancellationToken))
+                throw new InvalidOperationException("Statistics summary query returned no row.");
+            var totalPlays = checked((int)Math.Min(summaryReader.GetInt64(0), int.MaxValue));
+            var totalListened = Math.Max(0, summaryReader.GetInt64(1));
+            var uniqueTrackCount = checked((int)Math.Min(summaryReader.GetInt64(2), int.MaxValue));
+            await summaryReader.DisposeAsync();
 
-        // Project only the fields required for top-track and top-artist ranking.
-        // A LEFT JOIN preserves entries whose library Track was later removed.
-        var rankingRows = await (
-            from entry in history
-            join track in db.Tracks.AsNoTracking() on entry.TrackId equals track.Id into trackJoin
-            from track in trackJoin.DefaultIfEmpty()
-            select new
-            {
-                entry.TrackId,
-                Title = track == null ? entry.TrackTitle : track.Title,
-                Artist = track == null ? entry.TrackArtist : track.Artist,
-                Album = track == null ? entry.TrackAlbum : track.Album,
-                Genre = track == null ? entry.TrackGenre : track.Genre,
-                entry.ListenedMilliseconds
-            }).ToListAsync(cancellationToken);
+            // Track ranking is grouped and limited in SQLite; only the final top N rows
+            // cross the database boundary, even for libraries with millions of plays.
+            await using var tracksCommand = connection.CreateCommand();
+            tracksCommand.CommandText = $"""
+                WITH ranked AS (
+                    SELECT
+                        {identityExpression} AS "Identity",
+                        MAX(h."TrackId") AS "TrackId",
+                        MAX(COALESCE(t."Title", h."TrackTitle")) AS "Title",
+                        MAX(COALESCE(t."Artist", h."TrackArtist")) AS "Artist",
+                        MAX(COALESCE(t."Album", h."TrackAlbum")) AS "Album",
+                        MAX(COALESCE(t."Genre", h."TrackGenre")) AS "Genre",
+                        COUNT(*) AS "PlayCount",
+                        SUM(CASE WHEN h."ListenedMilliseconds" > 0 THEN h."ListenedMilliseconds" ELSE 0 END) AS "ListenedMilliseconds"
+                    FROM "ListeningHistory" AS h
+                    LEFT JOIN "Tracks" AS t ON t."Id" = h."TrackId"
+                    GROUP BY "Identity"
+                )
+                SELECT "TrackId", "Title", "Artist", "Album", "Genre", "PlayCount", "ListenedMilliseconds"
+                FROM ranked
+                ORDER BY "PlayCount" DESC, "ListenedMilliseconds" DESC, "Title" COLLATE NOCASE
+                LIMIT @limit;
+                """;
+            var trackLimit = tracksCommand.CreateParameter();
+            trackLimit.ParameterName = "@limit";
+            trackLimit.Value = topLimit;
+            tracksCommand.Parameters.Add(trackLimit);
 
-        var aggregates = rankingRows
-            .GroupBy(entry => entry.TrackId is Guid id ? $"id:{id}" :
-                $"snapshot:{Normalize(entry.Title).ToUpperInvariant()}|{Normalize(entry.Artist).ToUpperInvariant()}|{Normalize(entry.Album).ToUpperInvariant()}")
-            .Select(group =>
+            var topTracks = new List<TrackListeningStat>();
+            await using (var reader = await tracksCommand.ExecuteReaderAsync(cancellationToken))
             {
-                var first = group.First();
-                var track = new Track
+                while (await reader.ReadAsync(cancellationToken))
                 {
-                    Id = first.TrackId ?? Guid.Empty,
-                    FilePath = string.Empty,
-                    Title = first.Title,
-                    Artist = first.Artist,
-                    Album = first.Album,
-                    Genre = first.Genre
-                };
-                return new
+                    var id = reader.IsDBNull(0) || !Guid.TryParse(reader.GetString(0), out var parsedId)
+                        ? Guid.Empty : parsedId;
+                    var track = new Track
+                    {
+                        Id = id,
+                        FilePath = string.Empty,
+                        Title = reader.IsDBNull(1) ? "Unavailable track" : reader.GetString(1),
+                        Artist = reader.IsDBNull(2) ? "Unknown Artist" : reader.GetString(2),
+                        Album = reader.IsDBNull(3) ? "Unknown Album" : reader.GetString(3),
+                        Genre = reader.IsDBNull(4) ? null : reader.GetString(4)
+                    };
+                    topTracks.Add(new TrackListeningStat(track,
+                        checked((int)Math.Min(reader.GetInt64(5), int.MaxValue)),
+                        Math.Max(0, reader.GetInt64(6))));
+                }
+            }
+
+            await using var artistsCommand = connection.CreateCommand();
+            artistsCommand.CommandText = """
+                SELECT
+                    COALESCE(NULLIF(trim(COALESCE(t."Artist", h."TrackArtist")), ''), 'Unknown Artist') AS "Artist",
+                    COUNT(*) AS "PlayCount",
+                    SUM(CASE WHEN h."ListenedMilliseconds" > 0 THEN h."ListenedMilliseconds" ELSE 0 END) AS "ListenedMilliseconds"
+                FROM "ListeningHistory" AS h
+                LEFT JOIN "Tracks" AS t ON t."Id" = h."TrackId"
+                GROUP BY "Artist" COLLATE NOCASE
+                ORDER BY "PlayCount" DESC, "ListenedMilliseconds" DESC, "Artist" COLLATE NOCASE
+                LIMIT @limit;
+                """;
+            var artistLimit = artistsCommand.CreateParameter();
+            artistLimit.ParameterName = "@limit";
+            artistLimit.Value = topLimit;
+            artistsCommand.Parameters.Add(artistLimit);
+
+            var topArtists = new List<ArtistListeningStat>();
+            await using (var reader = await artistsCommand.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                    topArtists.Add(new ArtistListeningStat(reader.GetString(0),
+                        checked((int)Math.Min(reader.GetInt64(1), int.MaxValue)),
+                        Math.Max(0, reader.GetInt64(2))));
+            }
+
+            var sinceUtc = DateTimeOffset.UtcNow.AddDays(-activityDays);
+            await using var activityCommand = connection.CreateCommand();
+            activityCommand.CommandText = """
+                SELECT date("PlayedAtUtc", 'localtime') AS "LocalDate",
+                       COUNT(*) AS "PlayCount",
+                       SUM(CASE WHEN "ListenedMilliseconds" > 0 THEN "ListenedMilliseconds" ELSE 0 END) AS "ListenedMilliseconds"
+                FROM "ListeningHistory"
+                WHERE "PlayedAtUtc" >= @since
+                GROUP BY date("PlayedAtUtc", 'localtime')
+                ORDER BY "LocalDate";
+                """;
+            var sinceParameter = activityCommand.CreateParameter();
+            sinceParameter.ParameterName = "@since";
+            sinceParameter.Value = sinceUtc;
+            activityCommand.Parameters.Add(sinceParameter);
+
+            var dailyActivity = new List<DailyListeningStat>();
+            await using (var reader = await activityCommand.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
                 {
-                    Track = track,
-                    PlayCount = group.Count(),
-                    ListenedMilliseconds = group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))
-                };
-            }).ToList();
+                    var date = DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    dailyActivity.Add(new DailyListeningStat(date,
+                        checked((int)Math.Min(reader.GetInt64(1), int.MaxValue)),
+                        Math.Max(0, reader.GetInt64(2))));
+                }
+            }
 
-        var topTracks = aggregates
-            .OrderByDescending(item => item.PlayCount)
-            .ThenByDescending(item => item.ListenedMilliseconds)
-            .Take(topLimit)
-            .Select(item => new TrackListeningStat(item.Track, item.PlayCount, item.ListenedMilliseconds))
-            .ToList();
-
-        var topArtists = aggregates
-            .GroupBy(item => string.IsNullOrWhiteSpace(item.Track.Artist) ? "Unknown Artist" : item.Track.Artist.Trim(),
-                StringComparer.OrdinalIgnoreCase)
-            .Select(group => new ArtistListeningStat(group.Key, group.Sum(item => item.PlayCount),
-                group.Sum(item => item.ListenedMilliseconds)))
-            .OrderByDescending(item => item.PlayCount)
-            .ThenByDescending(item => item.ListenedMilliseconds)
-            .Take(topLimit)
-            .ToList();
-
-        // SQLite cannot translate DateTimeOffset-to-local-date grouping. Keep the
-        // indexed UTC filter in SQL and transfer only two scalar columns per row.
-        var sinceUtc = DateTimeOffset.UtcNow.AddDays(-activityDays);
-        var recentEntries = await db.ListeningHistory
-            .FromSqlInterpolated($"SELECT * FROM \"ListeningHistory\" WHERE \"PlayedAtUtc\" >= {sinceUtc}")
-            .AsNoTracking()
-            .Select(entry => new { entry.PlayedAtUtc, entry.ListenedMilliseconds })
-            .ToListAsync(cancellationToken);
-        var dailyActivity = recentEntries
-            .GroupBy(entry => DateOnly.FromDateTime(entry.PlayedAtUtc.ToLocalTime().DateTime))
-            .Select(group => new DailyListeningStat(group.Key, group.Count(),
-                group.Sum(entry => Math.Max(0, entry.ListenedMilliseconds))))
-            .OrderBy(item => item.Date)
-            .ToList();
-
-        return new MusicStatisticsSnapshot(totalPlays, uniqueTrackCount, Math.Max(0, totalListened),
-            dailyActivity, topTracks, topArtists);
+            return new MusicStatisticsSnapshot(totalPlays, uniqueTrackCount, totalListened,
+                dailyActivity, topTracks, topArtists);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
     public async Task<WrappedSnapshot> GetWrappedAsync(DateTimeOffset startUtc, DateTimeOffset endUtcExclusive,
