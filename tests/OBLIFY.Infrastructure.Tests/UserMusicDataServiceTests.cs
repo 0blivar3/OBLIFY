@@ -99,6 +99,51 @@ public sealed class UserMusicDataServiceTests
     }
 
     [Fact]
+    public async Task DatabaseRestoreReplacesDataAndCreatesSafetyBackup()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "OBLIFY-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var databasePath = Path.Combine(directory, "oblify.db");
+        var backupDirectory = Path.Combine(directory, "backups");
+        try
+        {
+            var options = new DbContextOptionsBuilder<OblifyDbContext>()
+                .UseSqlite($"Data Source={databasePath};Pooling=False")
+                .Options;
+            var originalTrack = CreateTrack();
+            await using (var db = new OblifyDbContext(options))
+            {
+                await db.Database.EnsureCreatedAsync();
+                db.Tracks.Add(originalTrack);
+                await db.SaveChangesAsync();
+            }
+
+            var service = new DatabaseBackupService(
+                new TestDbContextFactory(options),
+                NullLogger<DatabaseBackupService>.Instance);
+            var backupPath = await service.CreateBackupAsync(backupDirectory);
+
+            await using (var db = new OblifyDbContext(options))
+            {
+                var track = await db.Tracks.SingleAsync();
+                db.Entry(track).Property(item => item.Title).CurrentValue = "Changed after backup";
+                await db.SaveChangesAsync();
+            }
+
+            var safetyBackupPath = await service.RestoreBackupAsync(backupPath);
+            Assert.True(File.Exists(safetyBackupPath));
+
+            await using var verify = new OblifyDbContext(options);
+            Assert.Equal(originalTrack.Title, (await verify.Tracks.SingleAsync()).Title);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task HistoryPageFiltersAndPaginatesInDatabase()
     {
         await using var database = new TestDatabase();
