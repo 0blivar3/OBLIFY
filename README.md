@@ -103,3 +103,15 @@ The application stores its SQLite database and logs under the current user's loc
 - Async I/O and responsive UI.
 - Keep UI independent from the audio backend.
 - Explicitly identify features that are not implemented yet.
+
+
+## Discord Rich Presence
+
+OBLIFY can optionally show the currently playing track, artist and album in Discord. Playback remains fully functional when Discord is closed or Rich Presence is not configured.
+
+1. Create an application named **OBLIFY** in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. Copy its **Application ID**.
+3. Set the `OBLIFY_DISCORD_CLIENT_ID` environment variable to that ID, then restart OBLIFY.
+4. Keep the Discord desktop client running.
+
+The integration publishes track title, artist and album as the Rich Presence activity. It does not upload local audio files or disclose their file paths. Custom application artwork can be configured in the Discord application.
