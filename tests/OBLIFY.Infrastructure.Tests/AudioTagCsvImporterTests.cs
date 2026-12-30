@@ -33,6 +33,27 @@ public sealed class AudioTagCsvImporterTests
     }
 
     [Fact]
+    public async Task ImportAsync_RejectsDuplicatePathsAndUnsupportedExtensions()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"oblify-csv-paths-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var csv = Path.Combine(directory, "changes.csv");
+            await File.WriteAllTextAsync(csv,
+                "FilePath,Title\nsong.flac,First\n./song.flac,Second\n");
+            await Assert.ThrowsAsync<FormatException>(() => new AudioTagCsvImporter().ImportAsync(csv));
+
+            await File.WriteAllTextAsync(csv, "FilePath,Title\nclip.mp4,Video\n");
+            await Assert.ThrowsAsync<FormatException>(() => new AudioTagCsvImporter().ImportAsync(csv));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ImportAsync_RejectsInvalidNumericValues()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"oblify-csv-invalid-{Guid.NewGuid():N}");
