@@ -97,7 +97,8 @@ public sealed class PlaylistService(IDbContextFactory<OblifyDbContext> dbContext
                 TrackTitle = availableTracks[trackId].Title,
                 TrackArtist = availableTracks[trackId].Artist,
                 TrackAlbum = availableTracks[trackId].Album,
-                TrackGenre = availableTracks[trackId].Genre
+                TrackGenre = availableTracks[trackId].Genre,
+                TrackFilePath = Path.GetFullPath(availableTracks[trackId].FilePath)
             });
             added++;
         }
