@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OBLIFY.App.Services;
 using OBLIFY.Core.Models;
+using OBLIFY.Core.Enums;
 
 namespace OBLIFY.App.ViewModels;
 
@@ -43,6 +44,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private Track? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private double _volumePercent = 100;
+    [ObservableProperty] private bool _isShuffleEnabled;
+    [ObservableProperty] private PlaybackRepeatMode _repeatMode;
 
     public MainWindowViewModel(LibraryService libraryService, PlaybackController playbackController, PlaylistService playlistService)
     {
@@ -220,11 +223,31 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void AddToQueue(Track? track)
+    private async Task AddToQueueAsync(Track? track)
     {
         if (track is null) return;
-        _playbackController.Enqueue(track);
+        await _playbackController.EnqueueAsync(track);
+        IsPlaying = CurrentTrack is not null;
         PlaylistStatus = $"Added to queue: {track.Title}";
+    }
+
+    [RelayCommand]
+    private void ToggleShuffle()
+    {
+        IsShuffleEnabled = !IsShuffleEnabled;
+        _playbackController.SetShuffle(IsShuffleEnabled);
+    }
+
+    [RelayCommand]
+    private void CycleRepeatMode()
+    {
+        RepeatMode = RepeatMode switch
+        {
+            PlaybackRepeatMode.Off => PlaybackRepeatMode.All,
+            PlaybackRepeatMode.All => PlaybackRepeatMode.One,
+            _ => PlaybackRepeatMode.Off
+        };
+        _playbackController.SetRepeatMode(RepeatMode);
     }
 
     [RelayCommand]
