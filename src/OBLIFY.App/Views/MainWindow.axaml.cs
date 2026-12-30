@@ -54,4 +54,24 @@ public partial class MainWindow : Window
         await viewModel.RestoreDatabaseBackupAsync(selectedFile.Path.LocalPath);
     }
 
+    private async void ImportTagCsv_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import per-track tag changes",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("CSV files") { Patterns = ["*.csv"] }
+            ]
+        });
+
+        var selectedFile = files.FirstOrDefault();
+        if (selectedFile is not null)
+            await viewModel.ImportTagCsvAsync(selectedFile.Path.LocalPath);
+    }
+
 }
