@@ -62,5 +62,6 @@ public sealed class OblifyDbContext(DbContextOptions<OblifyDbContext> options) :
         playerState.HasKey(x => x.Id);
         playerState.Property(x => x.Id).ValueGeneratedNever();
         playerState.Property(x => x.QueueTrackIdsJson).IsRequired();
+        playerState.Property(x => x.AudioOutputDeviceId).HasMaxLength(1024);
     }
 }
