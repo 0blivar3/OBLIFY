@@ -179,8 +179,8 @@
             <ItemsControl.ItemTemplate><DataTemplate>
               <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,3">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#A7A7A7"/>
+                  <TextBlock Text="{Binding Track.Title}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Track.Artist}" FontSize="11" Foreground="#A7A7A7"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="↑" Padding="5,2" Command="{Binding $parent[Window].DataContext.MoveQueueTrackUpCommand}" CommandParameter="{Binding}"/>
                   <Button Grid.Column="2" Content="↓" Padding="5,2" Command="{Binding $parent[Window].DataContext.MoveQueueTrackDownCommand}" CommandParameter="{Binding}"/>
