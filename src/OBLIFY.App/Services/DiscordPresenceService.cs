@@ -57,7 +57,7 @@ public sealed class DiscordPresenceService : IDisposable
                 _client.SetPresence(new RichPresence
                 {
                     Details = Limit(track.Title, 128),
-                    State = Limit($"{artist} · {album}", 128),
+                    State = Limit($"{artist} · {album}" + (isPlaying ? string.Empty : " · Paused"), 128),
                     Type = ActivityType.Listening
                 });
             }
