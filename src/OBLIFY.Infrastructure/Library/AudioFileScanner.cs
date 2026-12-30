@@ -5,7 +5,7 @@ using TagLib;
 
 namespace OBLIFY.Infrastructure.Library;
 
-public sealed record AudioScanResult(IReadOnlyList<Track> Tracks, int Failed);
+public sealed record AudioScanResult(IReadOnlyList<Track> Tracks, IReadOnlySet<string> DiscoveredPaths, int Failed, bool IsComplete);
 
 /// <summary>Scans local audio files and extracts common tags without modifying source files.</summary>
 public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
@@ -32,7 +32,8 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
         Directory.CreateDirectory(artworkCacheDirectory);
         return await Task.Run(() =>
         {
-            var paths = EnumerateAudioFiles(folderPath, cancellationToken);
+            var enumeration = EnumerateAudioFiles(folderPath, cancellationToken);
+            var paths = enumeration.Paths;
             var tracks = new List<Track>(paths.Count);
             var failed = 0;
 
@@ -56,13 +57,14 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
             }
 
             progress?.Report((paths.Count, paths.Count, string.Empty));
-            return new AudioScanResult(tracks, failed);
+            return new AudioScanResult(tracks, new HashSet<string>(paths, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal), failed, enumeration.IsComplete);
         }, cancellationToken);
     }
 
-    private static List<string> EnumerateAudioFiles(string rootPath, CancellationToken cancellationToken)
+    private static (List<string> Paths, bool IsComplete) EnumerateAudioFiles(string rootPath, CancellationToken cancellationToken)
     {
         var files = new List<string>();
+        var isComplete = true;
         var visitedDirectories = new HashSet<string>(OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var pendingDirectories = new Stack<string>();
@@ -90,25 +92,28 @@ public sealed class AudioFileScanner(ILogger<AudioFileScanner> logger)
                         if ((System.IO.File.GetAttributes(subdirectory) & FileAttributes.ReparsePoint) == 0)
                             pendingDirectories.Push(subdirectory);
                     }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    catch (IOException) { isComplete = false; }
+                    catch (UnauthorizedAccessException) { isComplete = false; }
                 }
             }
             catch (UnauthorizedAccessException)
             {
                 // Skip folders that the current user cannot read and continue scanning the rest.
+                isComplete = false;
             }
             catch (DirectoryNotFoundException)
             {
                 // A removable drive or folder may disappear during a scan.
+                isComplete = false;
             }
             catch (IOException)
             {
                 // Skip inaccessible or transiently unavailable folders.
+                isComplete = false;
             }
         }
 
-        return files;
+        return (files, isComplete);
     }
 
     private static Track ReadTrack(string path, string artworkCacheDirectory)
