@@ -168,7 +168,7 @@ public sealed class PlaylistServiceTests
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"INSERT INTO \"PlaylistTracks\" (\"PlaylistId\", \"TrackId\", \"Position\", \"DateAddedUtc\") VALUES ({playlist.Id}, {track.Id}, {0}, {DateTimeOffset.UtcNow})");
             await db.Database.ExecuteSqlRawAsync(
-                "DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = '202612300007_PreserveFavoritesAndPlaylists'");
+                "DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" IN ('202612300007_PreserveFavoritesAndPlaylists', '202612300008_AddTrackFilePathIdentity')");
             await db.Database.MigrateAsync();
         }
 
