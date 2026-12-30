@@ -114,7 +114,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
                 SELECT h.* FROM "ListeningHistory" AS h
                 WHERE EXISTS (
                     SELECT 1 FROM "ListeningHistoryFts"
-                    WHERE rowid = h."Id" AND "ListeningHistoryFts" MATCH {ftsQuery}
+                    WHERE "HistoryId" = CAST(h."Id" AS TEXT) AND "ListeningHistoryFts" MATCH {ftsQuery}
                 )
                 """).AsNoTracking();
         if (!string.IsNullOrEmpty(normalizedSearch) && string.IsNullOrEmpty(ftsQuery))
@@ -164,7 +164,7 @@ public sealed class UserMusicDataService(IDbContextFactory<OblifyDbContext> dbCo
         }
         if (!string.IsNullOrEmpty(ftsQuery))
         {
-            sqlConditions.Add($"EXISTS (SELECT 1 FROM \"ListeningHistoryFts\" WHERE rowid = \"ListeningHistory\".\"Id\" AND \"ListeningHistoryFts\" MATCH {{{sqlParameters.Count}}})");
+            sqlConditions.Add($"EXISTS (SELECT 1 FROM \"ListeningHistoryFts\" WHERE \"HistoryId\" = CAST(\"ListeningHistory\".\"Id\" AS TEXT) AND \"ListeningHistoryFts\" MATCH {{{sqlParameters.Count}}})");
             sqlParameters.Add(ftsQuery);
         }
         else if (!string.IsNullOrEmpty(normalizedSearch))
