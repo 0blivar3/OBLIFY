@@ -6,7 +6,7 @@ using OBLIFY.Infrastructure.Library;
 
 namespace OBLIFY.App.Services;
 
-public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Failed);
+public sealed record LibraryScanResult(int Discovered, int Added, int Updated, int Failed, int Removed, bool IsComplete);
 
 /// <summary>Persists scanned tracks and registered library source folders.</summary>
 public sealed class LibraryService(
@@ -101,13 +101,52 @@ public sealed class LibraryService(
             }
         }
 
-        // Keep a timestamp for future incremental-sync and stale-file detection.
+        var removed = 0;
+        // Only a complete traversal can establish that a file disappeared.
+        // Corrupt files are still in DiscoveredPaths and therefore preserved.
+        if (scanResult.IsComplete)
+        {
+            var otherRoots = registeredFolders
+                .Where(item => !PathComparer.Equals(item.Path, normalizedPath))
+                .Select(item => item.Path)
+                .ToArray();
+
+            foreach (var current in existing)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsPathInsideFolder(current.FilePath, normalizedPath) ||
+                    scanResult.DiscoveredPaths.Contains(current.FilePath) ||
+                    otherRoots.Any(root => IsPathInsideFolder(current.FilePath, root)))
+                    continue;
+
+                db.Tracks.Remove(current);
+                removed++;
+            }
+        }
+
+        // Keep the scan timestamp for incremental-sync and stale-file detection.
         db.Entry(folder).Property(item => item.LastScannedUtc).CurrentValue = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation(
             "Scanned {Folder}: {Discovered} tracks, {Added} added, {Updated} updated, {Failed} skipped.",
             normalizedPath, scannedTracks.Count, added, updated, scanResult.Failed);
 
-        return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed);
+        return new LibraryScanResult(scannedTracks.Count, added, updated, scanResult.Failed, removed, scanResult.IsComplete);
+    }
+
+    private static bool IsPathInsideFolder(string filePath, string folderPath)
+    {
+        try
+        {
+            var relative = Path.GetRelativePath(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath)),
+                Path.GetFullPath(filePath));
+            return !Path.IsPathRooted(relative) &&
+                   !string.Equals(relative, "..", StringComparison.Ordinal) &&
+                   !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+                   !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+        }
+        catch (ArgumentException) { return false; }
+        catch (IOException) { return false; }
     }
 }
