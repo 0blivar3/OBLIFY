@@ -251,6 +251,18 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void MoveQueueTrackUp(Track? track) => MoveQueueTrack(track, -1);
+
+    [RelayCommand]
+    private void MoveQueueTrackDown(Track? track) => MoveQueueTrack(track, 1);
+
+    private void MoveQueueTrack(Track? track, int offset)
+    {
+        if (track is null) return;
+        var index = _playbackController.Queue.Tracks.ToList().FindIndex(item => item.Id == track.Id);
+        if (index < 0 || !_playbackController.MoveQueueItem(index, index + offset)) return;
+    }
+    [RelayCommand]
     private async Task RemoveQueueTrackAsync(Track? track)
     {
         if (track is null) return;
