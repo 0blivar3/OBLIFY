@@ -25,6 +25,51 @@ jobs:
       - run: dotnet restore OBLIFY.slnx
       - run: dotnet build OBLIFY.slnx --configuration Release --no-restore
       - run: dotnet test OBLIFY.slnx --configuration Release --no-build
+      - name: Publish macOS app bundles (Intel and Apple Silicon)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for RID in osx-x64 osx-arm64; do
+            PUBLISH_DIR="artifacts/publish-$RID"
+            APP_DIR="artifacts/OBLIFY-$RID.app"
+            dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime "$RID" --self-contained true -p:PublishSingleFile=false --output "$PUBLISH_DIR"
+            test -x "$PUBLISH_DIR/OBLIFY"
+            mkdir -p "$APP_DIR/Contents/MacOS"
+            cp -R "$PUBLISH_DIR/." "$APP_DIR/Contents/MacOS/"
+            chmod +x "$APP_DIR/Contents/MacOS/OBLIFY"
+            cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>OBLIFY</string>
+            <key>CFBundleIdentifier</key><string>com.0blivar3.oblify</string>
+            <key>CFBundleName</key><string>OBLIFY</string>
+            <key>CFBundleDisplayName</key><string>OBLIFY</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.0.0</string>
+            <key>CFBundleVersion</key><string>0.0.0</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+            plutil -lint "$APP_DIR/Contents/Info.plist"
+            hdiutil create -volname "OBLIFY ($RID)" -srcfolder "$APP_DIR" -ov -format UDZO "artifacts/OBLIFY-0.0.0-ci-$RID.dmg"
+          done
+      - name: Upload macOS downloads
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBLIFY-macos-validation
+          path: |
+            artifacts/OBLIFY-0.0.0-ci-osx-x64.dmg
+            artifacts/OBLIFY-0.0.0-ci-osx-arm64.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh
