@@ -50,7 +50,11 @@ OBLIFY Settings includes an in-app update check against the latest GitHub releas
 
 The interface intentionally does not pretend that unfinished features work.
 
-## macOS status\n\nThe macOS build uses Avalonia and the platform-specific LibVLC native package. CI creates separate `.dmg` validation packages for Intel and Apple Silicon. WASAPI Exclusive is Windows-only; macOS uses its native LibVLC audio backend and currently does not claim bit-perfect playback. macOS in-app updating, code signing and Apple notarization are not yet enabled.\n\n## Audio quality and output
+## macOS status
+
+The macOS build uses Avalonia and the platform-specific LibVLC native package. CI creates separate `.dmg` validation packages for Intel and Apple Silicon. WASAPI Exclusive is Windows-only; macOS uses its native LibVLC audio backend and currently does not claim bit-perfect playback. macOS in-app updating, code signing and Apple notarization are not yet enabled.
+
+## Audio quality and output
 
 - On Windows, OBLIFY enables the LibVLC WASAPI exclusive output module by default. You can disable it in Settings → Audio Quality Mode; restart OBLIFY after changing the option. Exclusive mode bypasses the Windows shared audio mixer and can preserve the stream format when the decoder, driver and output device support it.
 - Software volume is fixed at 100% on Windows in this mode. Adjust listening level on the DAC, amplifier or output device instead.
