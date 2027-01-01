@@ -87,6 +87,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _audioOutputStatus = "Using the system default audio output.";
     [ObservableProperty] private string _applicationVersion = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
     [ObservableProperty] private string _updateStatus = "Check GitHub for the latest OBLIFY release.";
+    [ObservableProperty] private bool _isInAppUpdateSupported = OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
     [ObservableProperty] private string _discordRpcStatus = "Discord Rich Presence is not configured.";
     [ObservableProperty] private bool _isDiscordRpcEnabled = true;
     [ObservableProperty] private bool _isDiscordRpcConfigured;
@@ -201,6 +202,8 @@ public partial class MainWindowViewModel : ObservableObject
         _updateService = updateService;
         _discordPresenceService = discordPresenceService;
         _audioOutputPreferences = audioOutputPreferences;
+        if (!IsInAppUpdateSupported)
+            UpdateStatus = "In-app updates are currently supported on Windows x64 only. macOS builds can be updated by installing a newer DMG.";
         IsExclusiveAudioOutput = OperatingSystem.IsWindows() && audioOutputPreferences.UseWasapiExclusive;
         UseWasapiExclusiveOutput = audioOutputPreferences.UseWasapiExclusive;
         DiscordRpcStatus = _discordPresenceService.Status;
