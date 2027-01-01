@@ -4,7 +4,7 @@ OBLIFY is a local-first desktop music player focused on high-quality playback, p
 
 ## Current status
 
-The project has implemented its core playback, library, listening analytics, Wrapped and library-maintenance workflows. It is now in **Release Hardening**.
+The project has implemented its core playback, library, listening analytics, Wrapped and library-maintenance workflows. Windows packaging is in **Release Hardening**; macOS packaging is being brought online.
 
 Implemented:
 - Avalonia desktop shell and modular solution.
@@ -17,7 +17,7 @@ Implemented:
 - SQLite library synchronization, duplicate path protection, search and track playback from the library screen.
 - Playback bar with previous/next, play/pause, stop and volume slider.
 - Native folder picker, scan progress and cancellation.
-- Cross-platform CI workflow for restore, Release build and tests on Ubuntu, Windows and macOS.
+- Cross-platform CI workflow for restore, Release build and tests on Ubuntu, Windows and macOS, with macOS Intel and Apple Silicon app-bundle validation.
 
 Implemented library and listening features include persistent playlists and favorites, listening history, statistics, Music Calendar, Wrapped exports, Audio Inspector and Audio Library Tools.
 
@@ -46,11 +46,11 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-OBLIFY Settings includes an in-app update check against the latest GitHub release. When a newer Windows x64 release is available, OBLIFY downloads the portable ZIP to `%LOCALAPPDATA%\\OBLIFY\\Updates`, verifies its declared size and SHA-256 digest, and prepares an in-place update. After the user confirms, OBLIFY closes and a small PowerShell helper waits for the app process to exit, extracts the verified package, backs up the current application files, replaces them and starts the updated version. If copying fails, the helper attempts to restore the previous files and writes a diagnostic log to the Updates folder. No uninstaller or setup wizard is involved. The database, music library, playlists, history, settings and logs remain outside the application directory and are not touched by the updater. Downloads are written to a temporary file and published to the update folder only after verification. Updates are always user-initiated; OBLIFY does not silently install or run background updates. The manifest is fetched over HTTPS from the official repository. Windows binaries are currently unsigned. macOS and Linux are CI-validated targets only; packaged releases for those platforms are not yet claimed.
+OBLIFY Settings includes an in-app update check against the latest GitHub release. When a newer Windows x64 release is available, OBLIFY downloads the portable ZIP to `%LOCALAPPDATA%\\OBLIFY\\Updates`, verifies its declared size and SHA-256 digest, and prepares an in-place update. After the user confirms, OBLIFY closes and a small PowerShell helper waits for the app process to exit, extracts the verified package, backs up the current application files, replaces them and starts the updated version. If copying fails, the helper attempts to restore the previous files and writes a diagnostic log to the Updates folder. No uninstaller or setup wizard is involved. The database, music library, playlists, history, settings and logs remain outside the application directory and are not touched by the updater. Downloads are written to a temporary file and published to the update folder only after verification. Updates are always user-initiated; OBLIFY does not silently install or run background updates. The manifest is fetched over HTTPS from the official repository. Windows binaries are currently unsigned. macOS builds are currently produced as unsigned validation DMGs for Intel (x64) and Apple Silicon (arm64). They require testing on real Macs and are not yet signed or notarized. Linux remains a CI-validated target only; a packaged Linux release is not yet claimed.
 
 The interface intentionally does not pretend that unfinished features work.
 
-## Audio quality and output
+## macOS status\n\nThe macOS build uses Avalonia and the platform-specific LibVLC native package. CI creates separate `.dmg` validation packages for Intel and Apple Silicon. WASAPI Exclusive is Windows-only; macOS uses its native LibVLC audio backend and currently does not claim bit-perfect playback. macOS in-app updating, code signing and Apple notarization are not yet enabled.\n\n## Audio quality and output
 
 - On Windows, OBLIFY enables the LibVLC WASAPI exclusive output module by default. You can disable it in Settings → Audio Quality Mode; restart OBLIFY after changing the option. Exclusive mode bypasses the Windows shared audio mixer and can preserve the stream format when the decoder, driver and output device support it.
 - Software volume is fixed at 100% on Windows in this mode. Adjust listening level on the DAC, amplifier or output device instead.
