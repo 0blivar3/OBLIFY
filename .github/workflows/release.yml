@@ -20,12 +20,15 @@ jobs:
     runs-on: macos-latest
     env:
       RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - name: Validate release version
+        id: validate
         shell: bash
         run: |
           VERSION="${RELEASE_VERSION#v}"
@@ -34,6 +37,7 @@ jobs:
             exit 1
           fi
           echo "OBLIFY_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Restore, build and test
         run: |
           dotnet restore OBLIFY.slnx
@@ -76,10 +80,10 @@ jobs:
       - name: Upload macOS packages
         uses: actions/upload-artifact@v4
         with:
-          name: OBLIFY-${{ env.OBLIFY_VERSION }}-macos
+          name: OBLIFY-${{ steps.validate.outputs.version }}-macos
           path: |
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-osx-x64.dmg
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-osx-arm64.dmg
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-osx-x64.dmg
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-osx-arm64.dmg
           if-no-files-found: error
           compression-level: 0
 
@@ -95,6 +99,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Validate release version
+        id: validate
         shell: pwsh
         run: |
           $version = $env:RELEASE_VERSION.TrimStart('v')
@@ -102,6 +107,7 @@ jobs:
             throw "Release version '$version' is not valid semantic version syntax."
           }
           "OBLIFY_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Restore
         run: dotnet restore OBLIFY.slnx
       - name: Build and test
@@ -155,16 +161,16 @@ jobs:
       - name: Download macOS packages
         uses: actions/download-artifact@v4
         with:
-          name: OBLIFY-${{ env.OBLIFY_VERSION }}-macos
+          name: OBLIFY-${{ needs.publish-macos.outputs.version }}-macos
           path: artifacts/macos
       - name: Upload validation packages
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: OBLIFY-${{ env.OBLIFY_VERSION }}-windows-validation
+          name: OBLIFY-${{ steps.validate.outputs.version }}-windows-validation
           path: |
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-win-x64.zip
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-win-x64-setup.exe
             artifacts/latest.json
             artifacts/macos/*.dmg
           if-no-files-found: error
