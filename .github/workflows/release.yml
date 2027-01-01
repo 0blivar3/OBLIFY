@@ -167,7 +167,6 @@ jobs:
             artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
             artifacts/latest.json
             artifacts/macos/*.dmg
-            artifacts/macos/*.dmg
           if-no-files-found: error
           compression-level: 0
       - name: Create GitHub Release
@@ -179,3 +178,4 @@ jobs:
             artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
             artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
             artifacts/latest.json
+            artifacts/macos/*.dmg
