@@ -7,5 +7,8 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
-  <Application.Styles><FluentTheme /></Application.Styles>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://OBLIFY/Assets/Controls.axaml" />
+  </Application.Styles>
 </Application>
