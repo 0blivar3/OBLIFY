@@ -38,6 +38,16 @@ jobs:
             mkdir -p "$APP_DIR/Contents/MacOS"
             cp -R "$PUBLISH_DIR/." "$APP_DIR/Contents/MacOS/"
             chmod +x "$APP_DIR/Contents/MacOS/OBLIFY"
+            brew install librsvg
+            ICONSET="$APP_DIR/Contents/Resources/OBLIFY.iconset"
+            mkdir -p "$ICONSET"
+            for SIZE in 16 32 128 256 512; do
+              rsvg-convert -w "$SIZE" -h "$SIZE" src/OBLIFY.App/Assets/oblify-mark.svg -o "$ICONSET/icon_${SIZE}x${SIZE}.png"
+              DOUBLE_SIZE=$((SIZE * 2))
+              rsvg-convert -w "$DOUBLE_SIZE" -h "$DOUBLE_SIZE" src/OBLIFY.App/Assets/oblify-mark.svg -o "$ICONSET/icon_${SIZE}x${SIZE}@2x.png"
+            done
+            iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/OBLIFY.icns"
+            rm -rf "$ICONSET"
             test -f "$APP_DIR/Contents/MacOS/OBLIFY.dll"
             EXECUTABLE_INFO="$(file -b "$APP_DIR/Contents/MacOS/OBLIFY")"
             case "$RID:$EXECUTABLE_INFO" in
@@ -55,8 +65,9 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>CFBundleExecutable</key><string>OBLIFY</string>
-            <key>CFBundleIdentifier</key><string>com.0blivar3.oblify</string>
+            <key>CFBundleIdentifier</key><string>com.oblify.player</string>
             <key>CFBundleName</key><string>OBLIFY</string>
+            <key>CFBundleIconFile</key><string>OBLIFY.icns</string>
             <key>CFBundleDisplayName</key><string>OBLIFY</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>0.0.0</string>
