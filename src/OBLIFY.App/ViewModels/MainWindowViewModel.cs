@@ -38,8 +38,6 @@ public partial class MainWindowViewModel : ObservableObject
     private int _libraryLoadVersion;
     private bool _suppressAudioOutputSelectionChange;
 
-    public bool IsExclusiveAudioAvailable => OperatingSystem.IsWindows();
-
     public ObservableCollection<string> AvailableLanguages { get; } = ["English", "Русский"];
     public ObservableCollection<Track> Tracks { get; } = [];
     public ObservableCollection<Track> FilteredTracks { get; } = [];
