@@ -181,7 +181,7 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
-            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-win-x64.zip
+            artifacts/OBLIFY-${{ steps.validate.outputs.version }}-win-x64-setup.exe
             artifacts/latest.json
             artifacts/macos/*.dmg
