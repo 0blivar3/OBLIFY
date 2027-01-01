@@ -758,7 +758,7 @@
                   <TextBlock Text="{Binding ApplicationVersion, StringFormat=Installed version · {0}}" FontSize="12" Foreground="#B8B8B8"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="{loc:Loc Key=check_for_updates, Fallback='Check for updates'}" Command="{Binding CheckForUpdatesCommand}"
-                        IsEnabled="{Binding !IsCheckingForUpdates}" VerticalAlignment="Center"/>
+                        IsEnabled="{Binding !IsCheckingForUpdates}" IsVisible="{Binding IsInAppUpdateSupported}" VerticalAlignment="Center"/>
               </Grid>
               <TextBlock Text="{Binding UpdateStatus}" Foreground="#B8B8B8" TextWrapping="Wrap"/>
               <Button Content="{Binding LatestUpdateVersion, StringFormat=Restart and update to {0}}"
@@ -766,7 +766,7 @@
                       IsVisible="{Binding HasUpdateAvailable}"
                       IsEnabled="{Binding !IsDownloadingUpdate}"
                       HorizontalAlignment="Left" Padding="16,9"/>
-              <TextBlock Text="{loc:Loc Key=updates_explain, Fallback='Updates are downloaded from official OBLIFY GitHub releases and verified with SHA-256. OBLIFY then closes, safely replaces its application files and restarts automatically — no uninstall or setup wizard. Your library, playlists, history and settings stay untouched.'}"
+              <TextBlock Text="{loc:Loc Key=updates_explain, Fallback='Updates are downloaded from official OBLIFY GitHub releases and verified with SHA-256. OBLIFY then closes, safely replaces its application files and restarts automatically — no uninstall or setup wizard. Your library, playlists, history and settings stay untouched.'}" IsVisible="{Binding IsInAppUpdateSupported}"
                          FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
