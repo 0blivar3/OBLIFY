@@ -15,8 +15,77 @@ permissions:
   contents: write
 
 jobs:
+  publish-macos:
+    name: Build macOS Intel and Apple Silicon packages
+    runs-on: macos-latest
+    env:
+      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Validate release version
+        shell: bash
+        run: |
+          VERSION="${RELEASE_VERSION#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release version: $VERSION"
+            exit 1
+          fi
+          echo "OBLIFY_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Restore, build and test
+        run: |
+          dotnet restore OBLIFY.slnx
+          dotnet build OBLIFY.slnx --configuration Release --no-restore
+          dotnet test OBLIFY.slnx --configuration Release --no-build
+      - name: Publish macOS app bundles and DMGs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          for RID in osx-x64 osx-arm64; do
+            PUBLISH_DIR="artifacts/publish-$RID"
+            APP_DIR="artifacts/OBLIFY-$RID.app"
+            dotnet publish src/OBLIFY.App/OBLIFY.App.csproj --configuration Release --runtime "$RID" --self-contained true "-p:Version=$OBLIFY_VERSION" -p:PublishSingleFile=false --output "$PUBLISH_DIR"
+            test -x "$PUBLISH_DIR/OBLIFY"
+            mkdir -p "$APP_DIR/Contents/MacOS"
+            cp -R "$PUBLISH_DIR/." "$APP_DIR/Contents/MacOS/"
+            chmod +x "$APP_DIR/Contents/MacOS/OBLIFY"
+            cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>OBLIFY</string>
+            <key>CFBundleIdentifier</key><string>com.0blivar3.oblify</string>
+            <key>CFBundleName</key><string>OBLIFY</string>
+            <key>CFBundleDisplayName</key><string>OBLIFY</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$OBLIFY_VERSION</string>
+            <key>CFBundleVersion</key><string>$OBLIFY_VERSION</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+            plutil -lint "$APP_DIR/Contents/Info.plist"
+            hdiutil create -volname "OBLIFY $OBLIFY_VERSION ($RID)" -srcfolder "$APP_DIR" -ov -format UDZO "artifacts/OBLIFY-$OBLIFY_VERSION-$RID.dmg"
+          done
+      - name: Upload macOS packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBLIFY-${{ env.OBLIFY_VERSION }}-macos
+          path: |
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-osx-x64.dmg
+            artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-osx-arm64.dmg
+          if-no-files-found: error
+          compression-level: 0
+
   publish-windows:
     name: Build and validate Windows x64 packages
+    needs: publish-macos
     runs-on: windows-latest
     env:
       RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
@@ -83,6 +152,11 @@ jobs:
             if (-not (Test-Path "artifacts/$($asset.file)")) { throw "Manifest asset is missing: $($asset.file)" }
             if ($asset.size -le 0 -or $asset.sha256 -notmatch '^[0-9a-f]{64}$') { throw "Manifest asset metadata is invalid: $($asset.file)" }
           }
+      - name: Download macOS packages
+        uses: actions/download-artifact@v4
+        with:
+          name: OBLIFY-${{ env.OBLIFY_VERSION }}-macos
+          path: artifacts/macos
       - name: Upload validation packages
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -92,6 +166,8 @@ jobs:
             artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64.zip
             artifacts/OBLIFY-${{ env.OBLIFY_VERSION }}-win-x64-setup.exe
             artifacts/latest.json
+            artifacts/macos/*.dmg
+            artifacts/macos/*.dmg
           if-no-files-found: error
           compression-level: 0
       - name: Create GitHub Release
