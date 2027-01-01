@@ -69,6 +69,15 @@ jobs:
           PLIST
             plutil -lint "$APP_DIR/Contents/Info.plist"
             hdiutil create -volname "OBLIFY ($RID)" -srcfolder "$APP_DIR" -ov -format UDZO "artifacts/OBLIFY-0.0.0-ci-$RID.dmg"
+            DMG_PATH="artifacts/OBLIFY-0.0.0-ci-$RID.dmg"
+            MOUNT_DIR="$(mktemp -d)"
+            hdiutil attach "$DMG_PATH" -readonly -nobrowse -mountpoint "$MOUNT_DIR"
+            test -d "$MOUNT_DIR/$(basename "$APP_DIR")"
+            test -f "$MOUNT_DIR/$(basename "$APP_DIR")/Contents/Info.plist"
+            plutil -lint "$MOUNT_DIR/$(basename "$APP_DIR")/Contents/Info.plist"
+            hdiutil detach "$MOUNT_DIR" -quiet
+            rmdir "$MOUNT_DIR"
+            echo "Validated mounted DMG: $DMG_PATH"
           done
       - name: Upload macOS downloads
         if: runner.os == 'macOS'
