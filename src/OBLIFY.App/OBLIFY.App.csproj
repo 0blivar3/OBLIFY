@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>WinExe</OutputType><RootNamespace>OBLIFY.App</RootNamespace><AssemblyName>OBLIFY</AssemblyName><Version>0.1.0</Version></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><OutputType Condition="$([MSBuild]::IsOSPlatform('Windows'))">WinExe</OutputType><RootNamespace>OBLIFY.App</RootNamespace><AssemblyName>OBLIFY</AssemblyName><Version>0.1.0</Version></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.9" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
@@ -15,6 +15,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-arm64' Or $([MSBuild]::IsOSPlatform('Windows'))">
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PackageReference Include="VideoLAN.LibVLC.Mac" Version="3.1.3.2" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../OBLIFY.Core/OBLIFY.Core.csproj" /><ProjectReference Include="../OBLIFY.Infrastructure/OBLIFY.Infrastructure.csproj" /></ItemGroup>
 </Project>
